@@ -112,7 +112,7 @@
     link.textContent = font;
     el.appendChild(link);
     const parts = [];
-    if (state.sort === 'new' && added[font]) parts.push(`added ${added[font]}`);
+    if (state.sort === 'new' && added[font]) parts.push(added[font]);
     else if (dateOf(font)) parts.push(dateOf(font));
     if (typefree[font]) parts.push(sourceOf(font));
     if (parts.length) el.appendChild(document.createTextNode(` · ${parts.join(' · ')}`));
