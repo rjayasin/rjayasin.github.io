@@ -1,4 +1,4 @@
-name: Weekly auto-updates
+name: Weekly font updates
 
 on:
   schedule:
@@ -32,28 +32,29 @@ jobs:
       - name: Detect new Google Fonts
         run: node scripts/check-new-fonts.js
 
-      - name: Download missing .woff2 files
+      - name: Download new Google Fonts files
         run: node scripts/fetch-fonts.js
 
       # Drops new fonts that look the same in English as one already cached
       # (or have no English letters) and records them in culled-fonts.json
       # so check-new-fonts.js won't add them again.
-      - name: Drop near-duplicate new fonts
+      - name: Drop near-duplicate new Google Fonts
         run: |
           pip install --quiet -r scripts/requirements-fonts.txt
           python scripts/cull-new-fonts.py
 
-      # Skips typefree families already kept or recorded in
-      # culled-typefree-fonts.json, so only new ones are downloaded.
-      - name: Add new typefree.org fonts
+      # Checks typefree.org, then fontshare.com for families typefree lacks.
+      # Skips families already kept or recorded in culled-typefree-fonts.json,
+      # so only new ones are downloaded.
+      - name: Add new typefree.org and Fontshare fonts
         run: |
           python scripts/import-typefree-fonts.py
           npx --yes prettier@3.3.3 --write typefree-fonts.js
 
-      - name: Refresh font licenses & attribution
+      - name: Refresh Google Fonts licenses & attribution
         run: node scripts/fetch-licenses.js
 
-      - name: Refresh font category/date metadata
+      - name: Refresh Google Fonts category/date metadata
         run: node scripts/fetch-font-meta.js
 
       - name: Commit font updates

@@ -687,7 +687,7 @@
         // Match both the current "Deploy site" workflow (deploy.yml) and the
         // older GitHub-managed "pages build and deployment" runs (event
         // "dynamic") used before the switch to Actions-based Pages, so the log
-        // spans both seamlessly. Other workflows (e.g. weekly auto-updates)
+        // spans both seamlessly. Other workflows (e.g. weekly font updates)
         // are excluded.
         return text.includes('deploy') || text.includes('pages') || run.event === 'dynamic';
       }
