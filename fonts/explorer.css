@@ -32,36 +32,49 @@ body {
 #single-input::placeholder {
   color: #888;
 }
-/* One line at every width: it scrolls sideways when it overflows, bleeding
-   to the viewport edges so entries aren't clipped mid-padding. */
+/* The bar: sample text and search on the left, the font count and the menu
+   button on the right. Everything else is in the menu. */
+#bar {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: #888;
+  letter-spacing: 0.05em;
+}
+/* One line at every width: if a long sample or search overflows, it scrolls
+   sideways (bleeding to the left edge so it isn't clipped mid-padding),
+   while the menu button stays put. */
 #filters {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-wrap: nowrap;
   align-items: baseline;
   gap: 4px 8px;
-  color: #888;
-  letter-spacing: 0.05em;
   overflow-x: auto;
   scrollbar-width: none;
-  margin: 0 -32px;
-  padding: 0 32px;
+  margin-left: -32px;
+  padding-left: 32px;
 }
 #filters::-webkit-scrollbar {
   display: none;
 }
-#filters .group {
+#count {
+  margin-left: auto;
+}
+#controls .group {
   display: inline-flex;
   flex-wrap: nowrap;
   gap: 4px;
 }
-#filters button,
-#filters .sep,
-#filters .dot,
+#controls button,
+#controls .sep,
+#controls .dot,
 #count {
   white-space: nowrap;
   flex-shrink: 0;
 }
-#filters button {
+#controls button {
   font: inherit;
   letter-spacing: inherit;
   color: #888;
@@ -71,45 +84,55 @@ body {
   cursor: pointer;
   transition: color 0.2s ease;
 }
-#filters button:hover,
-#filters button.active {
+#controls button:hover,
+#controls button.active {
   color: #000;
 }
-#filters .sep,
-#filters .dot {
+#controls button:disabled {
+  color: #888;
+  opacity: 0.4;
+  cursor: default;
+}
+#controls .sep,
+#controls .dot {
   user-select: none;
 }
-/* Slides out from behind "minimal", pushing the controls after it along.
-   The negative margin cancels the bar's flex gap while it's collapsed. */
-#one-line-wrap {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
+#menu-toggle {
   flex-shrink: 0;
-  overflow: hidden;
-  max-width: 0;
-  margin-left: -8px;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    max-width 0.3s ease,
-    margin 0.3s ease,
-    opacity 0.3s ease,
-    visibility 0s 0.3s;
 }
-#one-line-wrap.open {
-  max-width: 10em;
-  margin-left: 0;
-  opacity: 1;
-  visibility: visible;
-  transition:
-    max-width 0.3s ease,
-    margin 0.3s ease,
-    opacity 0.3s ease,
-    visibility 0s;
+/* A compact dropdown under the menu button: a label and its control per row. */
+#menu {
+  position: absolute;
+  top: calc(100% - 6px);
+  right: 26px;
+  z-index: 15;
+  max-width: calc(100vw - 16px);
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+  color: #888;
+  letter-spacing: 0.05em;
 }
-/* Sort and category: native dropdowns (so the menu isn't clipped by the
-   scrolling bar) dressed as plain bar text, with a caret drawn beside them. */
+#menu[hidden] {
+  display: none;
+}
+#menu .row {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 5px 0;
+  white-space: nowrap;
+}
+#menu .row + .row {
+  border-top: 1px solid rgba(128, 128, 128, 0.15);
+}
+#menu .label {
+  flex-shrink: 0;
+  width: calc(8 * (1ch + 0.05em));
+}
+/* Sort, category and source: native dropdowns dressed as plain text, with a
+   caret drawn beside them. */
 .dropdown {
   position: relative;
   align-items: baseline;
@@ -137,7 +160,7 @@ body {
 }
 /* Sample text and search: an icon that expands into an inline field. The
    field sits at zero width (and out of the tab order) until opened. */
-#filters .expander {
+#controls .expander {
   align-items: baseline;
   gap: 0;
 }
@@ -296,7 +319,6 @@ body {
   color: #888;
   letter-spacing: 0.05em;
 }
-/* Its width is set in JS so the sample input lines up with the list's. */
 #single-info {
   flex: 0 1 auto;
   min-width: 0;
@@ -371,9 +393,16 @@ body.dark #controls {
   background: rgba(17, 17, 17, 0.95);
   border-bottom-color: #333;
 }
-body.dark #filters button:hover,
-body.dark #filters button.active {
+body.dark #controls button:hover,
+body.dark #controls button.active {
   color: #fff;
+}
+body.dark #controls button:disabled {
+  color: #888;
+}
+body.dark #menu {
+  background: #1c1c1c;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
 }
 body.dark .card {
   border-bottom-color: #2a2a2a;
@@ -402,9 +431,16 @@ body.dark .expander input {
     background: rgba(17, 17, 17, 0.95);
     border-bottom-color: #333;
   }
-  body:not(.light) #filters button:hover,
-  body:not(.light) #filters button.active {
+  body:not(.light) #controls button:hover,
+  body:not(.light) #controls button.active {
     color: #fff;
+  }
+  body:not(.light) #controls button:disabled {
+    color: #888;
+  }
+  body:not(.light) #menu {
+    background: #1c1c1c;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
   }
   body:not(.light) .card {
     border-bottom-color: #2a2a2a;
@@ -434,8 +470,11 @@ body.dark .expander input {
     padding: 16px 20px 10px;
   }
   #filters {
-    margin: 0 -20px;
-    padding: 0 20px;
+    margin-left: -20px;
+    padding-left: 20px;
+  }
+  #menu {
+    right: 8px;
   }
   #list {
     padding: 4px 20px 12px;
@@ -457,5 +496,20 @@ body.dark .expander input {
   }
   #single-tiles {
     padding: 12px 20px;
+  }
+}
+/* Touch: taller menu rows, so each control is easy to tap. */
+@media (pointer: coarse) {
+  #menu {
+    font-size: 15px;
+    padding: 2px 16px;
+  }
+  #menu .row {
+    gap: 18px;
+    padding: 8px 0;
+  }
+  #controls #menu-toggle {
+    padding: 8px 0;
+    margin: -8px 0;
   }
 }
