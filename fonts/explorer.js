@@ -18,7 +18,8 @@
   const sizeButtonsEl = document.getElementById('size-buttons');
   const centerToggleEl = document.getElementById('center-toggle');
   const minimalToggleEl = document.getElementById('minimal-toggle');
-  const oneLineWrapEl = document.getElementById('one-line-wrap');
+  const menuEl = document.getElementById('menu');
+  const menuToggleEl = document.getElementById('menu-toggle');
   const oneLineToggleEl = document.getElementById('one-line-toggle');
 
   const searchEl = document.getElementById('search');
@@ -258,7 +259,8 @@
   minimalToggleEl.addEventListener('click', () => {
     const on = listEl.classList.toggle('minimal');
     minimalToggleEl.classList.toggle('active', on);
-    oneLineWrapEl.classList.toggle('open', on);
+    // One line only applies to minimal's tiles.
+    oneLineToggleEl.disabled = !on;
     // Tiled cards are much shorter, so top the list back up right away.
     fill();
   });
@@ -266,6 +268,22 @@
   oneLineToggleEl.addEventListener('click', () => {
     oneLineToggleEl.classList.toggle('active', listEl.classList.toggle('one-line'));
     fill();
+  });
+
+  // Menu: sort, filters, size and layout live in a dropdown under the bar.
+  // It stays open while you change things, and closes on a click outside it,
+  // Escape, or the menu button again.
+  function setMenuOpen(open) {
+    menuEl.hidden = !open;
+    menuToggleEl.classList.toggle('active', open);
+    menuToggleEl.setAttribute('aria-expanded', String(open));
+  }
+
+  menuToggleEl.addEventListener('click', () => setMenuOpen(menuEl.hidden));
+
+  document.addEventListener('pointerdown', (e) => {
+    if (menuEl.hidden || menuEl.contains(e.target) || menuToggleEl.contains(e.target)) return;
+    setMenuOpen(false);
   });
 
   // Single font view: a fixed overlay over the untouched list, so closing it
@@ -296,19 +314,9 @@
     singleTilesEl.scrollTop = 0;
     singleEl.hidden = false;
     document.body.style.overflow = 'hidden';
-    alignSingleInput();
+    setMenuOpen(false);
     Common.loadGoogleFont(font);
   }
-
-  // Size the info so the single view's input starts where the list's does.
-  function alignSingleInput() {
-    if (singleEl.hidden) return;
-    singleInfoEl.style.width = '0px';
-    const offset = inputEl.getBoundingClientRect().left - singleInputEl.getBoundingClientRect().left;
-    singleInfoEl.style.width = `${Math.max(0, offset)}px`;
-  }
-
-  window.addEventListener('resize', alignSingleInput);
 
   function closeSingle() {
     singleEl.hidden = true;
@@ -369,6 +377,11 @@
     // closes the single view.
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) {
       if (e.key === 'Escape' || e.key === 'Enter') t.blur();
+      return;
+    }
+    if (e.key === 'Escape' && !menuEl.hidden) {
+      setMenuOpen(false);
+      menuToggleEl.focus();
       return;
     }
     if (e.key === 'Escape' && !singleEl.hidden) {
