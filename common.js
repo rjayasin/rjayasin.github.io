@@ -125,7 +125,7 @@ window.Common = window.Common || {};
     return arr[Math.floor(Math.random() * arr.length)];
   }
 
-  // A typefree.org font's own homepage, else its Google Fonts specimen.
+  // A typefree.org or Fontshare font's page there, else its Google Fonts specimen.
   function fontPageUrl(font) {
     const typefree = window.typefreeFonts && window.typefreeFonts[font];
     return typefree ? typefree[2] : `https://fonts.google.com/specimen/${font.replace(/ /g, '+')}`;
