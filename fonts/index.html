@@ -19,6 +19,10 @@
   <body>
     <header id="controls">
       <div id="bar">
+        <button type="button" id="menu-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="menu">
+          menu ▾
+        </button>
+        <span class="sep">·</span>
         <nav id="filters">
           <span class="group expander open" id="sample">
             <input
@@ -59,10 +63,6 @@
           </span>
           <span id="count"></span>
         </nav>
-        <span class="sep">·</span>
-        <button type="button" id="menu-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="menu">
-          menu ▾
-        </button>
       </div>
       <div id="menu" hidden>
         <div class="row">

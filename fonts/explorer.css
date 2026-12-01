@@ -32,8 +32,8 @@ body {
 #single-input::placeholder {
   color: #888;
 }
-/* The bar: sample text and search on the left, the font count and the menu
-   button on the right. Everything else is in the menu. */
+/* The bar: the menu button, then sample text and search, with the font count
+   on the right. Everything else is in the menu. */
 #bar {
   display: flex;
   align-items: baseline;
@@ -42,8 +42,7 @@ body {
   letter-spacing: 0.05em;
 }
 /* One line at every width: if a long sample or search overflows, it scrolls
-   sideways (bleeding to the left edge so it isn't clipped mid-padding),
-   while the menu button stays put. */
+   sideways while the menu button stays put. */
 #filters {
   flex: 1 1 auto;
   min-width: 0;
@@ -53,8 +52,6 @@ body {
   gap: 4px 8px;
   overflow-x: auto;
   scrollbar-width: none;
-  margin-left: -32px;
-  padding-left: 32px;
 }
 #filters::-webkit-scrollbar {
   display: none;
@@ -104,7 +101,7 @@ body {
 #menu {
   position: absolute;
   top: calc(100% - 6px);
-  right: 26px;
+  left: 26px;
   z-index: 15;
   max-width: calc(100vw - 16px);
   padding: 4px 12px;
@@ -469,12 +466,8 @@ body.dark .expander input {
   #controls {
     padding: 16px 20px 10px;
   }
-  #filters {
-    margin-left: -20px;
-    padding-left: 20px;
-  }
   #menu {
-    right: 8px;
+    left: 8px;
   }
   #list {
     padding: 4px 20px 12px;
