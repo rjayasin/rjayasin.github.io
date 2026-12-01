@@ -8,8 +8,10 @@ share a name with a cached Google font, have no English letters, or match a
 cached font under cull-new-fonts.py's test are skipped.
 
 Writes ../typefree-fonts.js (window.typefreeFonts, family -> [category,
-release date, homepage], read by the homepage and the /fonts/ explorer) and
-../fonts/TYPEFREE-LICENSES.md.
+release date, link], read by the homepage and the /fonts/ explorer) and
+../fonts/TYPEFREE-LICENSES.md. The link is the family's typefree.org page, or
+its Fontshare page for families only on Fontshare; every run re-points kept
+families at their typefree.org page if typefree.org has since listed them.
 
 By default only families that are neither in typefree-fonts.js nor in
 culled-typefree-fonts.json are downloaded and checked, so the weekly font
@@ -90,6 +92,22 @@ def load_typefree_js():
 
 def display_name(name):
     return name.rstrip("* ").strip()
+
+
+def typefree_page(name):
+    """A family's page on typefree.org, or None when its name has a slash,
+    which typefree.org's server turns into an extra path segment and 404s."""
+    if "/" in name:
+        return None
+    return BASE + "family/" + urllib.parse.quote(name, safe="!*'()")
+
+
+def write_typefree_js(final):
+    body = ",\n".join(
+        f"  {json.dumps(n, ensure_ascii=False)}: {json.dumps(final[n], ensure_ascii=False)}" for n in sorted(final)
+    )
+    with open(TYPEFREE_JS, "w") as f:
+        f.write(f"window.typefreeFonts = {{\n{body}\n}};\n")
 
 
 def fontshare_catalog():
@@ -203,7 +221,18 @@ def license_of(variants):
 
 def main():
     configLogger(level="ERROR")
-    catalog = json.loads(fetch("fonts/fonts-extended.json")) + fontshare_catalog()
+    typefree_catalog = json.loads(fetch("fonts/fonts-extended.json"))
+    catalog = typefree_catalog + fontshare_catalog()
+    # Where the site links each family: its typefree.org page, else (for
+    # Fontshare-only families and names typefree.org can't route) the
+    # catalog's homepage link.
+    pages = {}
+    for entry in typefree_catalog:
+        page = typefree_page(entry["name"])
+        if page:
+            pages.setdefault(display_name(entry["name"]), page)
+    for entry in catalog:
+        pages.setdefault(display_name(entry["name"]), entry["link"])
     google = cull.parse_fonts_js(open(cull.FONTS_JS).read())
     google_set = set(google)
     culled_google = set(json.load(open(cull.CULLED_JSON)))
@@ -229,7 +258,17 @@ def main():
             seen.add(cull.slug(name))
             todo.append(entry)
 
+    relinked = 0
+    for name, value in final.items():
+        if name in pages and value[2] != pages[name]:
+            value[2] = pages[name]
+            relinked += 1
+    if relinked:
+        print(f"Updated {relinked} links to point at typefree.org.")
+
     if not todo:
+        if relinked:
+            write_typefree_js(final)
         print("No new typefree fonts.")
         return
 
@@ -273,7 +312,7 @@ def main():
                 pool_names.append(name)
                 pool_sigs.append(sig)
         added[name] = data
-        final[name] = [category_of(entry), release_date(font) or entry.get("date", ""), entry["link"]]
+        final[name] = [category_of(entry), release_date(font) or entry.get("date", ""), pages[name]]
 
     if rebuild:
         for name in set(previous) - set(final):
@@ -289,11 +328,7 @@ def main():
         f.write("\n")
 
     names = sorted(final)
-    body = ",\n".join(
-        f"  {json.dumps(n, ensure_ascii=False)}: {json.dumps(final[n], ensure_ascii=False)}" for n in names
-    )
-    with open(TYPEFREE_JS, "w") as f:
-        f.write(f"window.typefreeFonts = {{\n{body}\n}};\n")
+    write_typefree_js(final)
 
     safe = lambda s: (s or "").replace("|", "\\|").replace("\n", " ").strip()  # noqa: E731
     lines = [
