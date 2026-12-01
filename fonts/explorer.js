@@ -16,6 +16,7 @@
   const sourceSelectEl = document.getElementById('source-select');
   const sortSelectEl = document.getElementById('sort-select');
   const sizeButtonsEl = document.getElementById('size-buttons');
+  const centerToggleEl = document.getElementById('center-toggle');
   const minimalToggleEl = document.getElementById('minimal-toggle');
   const oneLineWrapEl = document.getElementById('one-line-wrap');
   const oneLineToggleEl = document.getElementById('one-line-toggle');
@@ -248,6 +249,10 @@
   sizeButtonsEl.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (btn) bumpSampleSize(Number(btn.dataset.size));
+  });
+
+  centerToggleEl.addEventListener('click', () => {
+    centerToggleEl.classList.toggle('active', listEl.classList.toggle('centered'));
   });
 
   minimalToggleEl.addEventListener('click', () => {

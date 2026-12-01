@@ -259,6 +259,18 @@ body {
 #list.minimal.one-line .card {
   flex-basis: 100%;
 }
+/* Centered: each sample (still shrink-wrapped, so only the word is a click
+   target) and its metadata sit in the middle of the row; minimal tiles
+   center each row of tiles. */
+#list.centered .card {
+  text-align: center;
+}
+#list.centered .card .sample {
+  margin-inline: auto;
+}
+#list.centered.minimal {
+  justify-content: center;
+}
 #sentinel {
   height: 1px;
 }
