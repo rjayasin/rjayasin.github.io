@@ -491,8 +491,23 @@ body.dark .expander input {
   .card .info::-webkit-scrollbar {
     display: none;
   }
+  /* The font name gets its own line (with the close button beside it), so
+     the size buttons and sample text can't squeeze it out. */
   #single-top {
+    position: relative;
+    flex-wrap: wrap;
+    row-gap: 10px;
     padding: 16px 20px 10px;
+  }
+  #single-info {
+    flex: 1 0 100%;
+    padding-right: 32px;
+  }
+  #single-close {
+    position: absolute;
+    top: 16px;
+    right: 20px;
+    margin: -8px -10px;
   }
   #single-tiles {
     padding: 12px 20px;
