@@ -13,6 +13,7 @@
   const inputEl = document.getElementById('sample-input');
   const countEl = document.getElementById('count');
   const catSelectEl = document.getElementById('cat-select');
+  const sourceSelectEl = document.getElementById('source-select');
   const sortSelectEl = document.getElementById('sort-select');
   const sizeButtonsEl = document.getElementById('size-buttons');
   const minimalToggleEl = document.getElementById('minimal-toggle');
@@ -24,7 +25,7 @@
   const searchInputEl = document.getElementById('search-input');
 
   const BATCH = 24;
-  const state = { cat: 'all', sort: 'random', text: '', query: [] };
+  const state = { cat: 'all', source: 'all', sort: 'random', text: '', query: [] };
   // Every font in the current sort order; filtered is the visible subset.
   let ordered = [];
   let filtered = [];
@@ -37,6 +38,12 @@
   function dateOf(font) {
     const m = meta.fonts[font] || typefree[font];
     return m ? m[1] : '';
+  }
+  // 'google', or for the hand-picked list, 'fontshare' or 'typefree'.
+  function sourceOf(font) {
+    const t = typefree[font];
+    if (!t) return 'google';
+    return t[2].includes('fontshare.com') ? 'fontshare' : 'typefree';
   }
 
   const addedBySlug = {};
@@ -80,7 +87,10 @@
 
   function buildFiltered() {
     filtered = ordered.filter(
-      (f) => (state.cat === 'all' || catOf(f) === state.cat) && matchesQuery(f)
+      (f) =>
+        (state.cat === 'all' || catOf(f) === state.cat) &&
+        (state.source === 'all' || sourceOf(f) === state.source) &&
+        matchesQuery(f)
     );
     countEl.textContent = `${filtered.length} font${filtered.length === 1 ? '' : 's'}`;
   }
@@ -106,7 +116,7 @@
     if (cat >= 0) parts.push(meta.categories[cat].toLowerCase());
     if (state.sort === 'new' && added[font]) parts.push(`added ${added[font]}`);
     else if (dateOf(font)) parts.push(dateOf(font));
-    if (typefree[font]) parts.push(typefree[font][2].includes('fontshare.com') ? 'fontshare' : 'typefree');
+    if (typefree[font]) parts.push(sourceOf(font));
     if (parts.length) el.appendChild(document.createTextNode(` · ${parts.join(' · ')}`));
   }
 
@@ -188,6 +198,12 @@
     reset();
   });
   fitSelect(catSelectEl);
+
+  sourceSelectEl.addEventListener('change', () => {
+    state.source = sourceSelectEl.value;
+    fitSelect(sourceSelectEl);
+    reset();
+  });
 
   sortSelectEl.addEventListener('change', () => {
     state.sort = sortSelectEl.value;
@@ -367,10 +383,18 @@
     }
   });
 
+  // ?source=google|typefree|fontshare starts filtered to that source.
+  const params = new URLSearchParams(location.search);
+  const linkedSource = params.get('source');
+  if (linkedSource && [...sourceSelectEl.options].some((o) => o.value === linkedSource)) {
+    sourceSelectEl.value = linkedSource;
+    state.source = linkedSource;
+  }
+  fitSelect(sourceSelectEl);
+
   reset();
 
   // ?font=Name opens that font's single view; ?text= sets the sample text.
-  const params = new URLSearchParams(location.search);
   const linkedText = params.get('text');
   if (linkedText) {
     inputEl.value = linkedText;
