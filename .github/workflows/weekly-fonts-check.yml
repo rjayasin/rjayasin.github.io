@@ -51,10 +51,17 @@ jobs:
           python scripts/import-typefree-fonts.py
           npx --yes prettier@3.3.3 --write typefree-fonts.js
 
-      - name: Refresh Google Fonts licenses & attribution
+      # Detect new Google Fonts only adds names to fonts.js; these two steps
+      # fill in what the site needs for them. Typefree and Fontshare fonts get
+      # theirs from the import step above.
+      # Incremental: only families missing from fonts/.licenses-cache.json are
+      # looked up.
+      - name: Add licenses & attribution for new Google Fonts
         run: node scripts/fetch-licenses.js
 
-      - name: Refresh Google Fonts category/date metadata
+      # One request for every family, so existing fonts also pick up any
+      # category Google changes.
+      - name: Fetch Google Fonts categories & dates
         run: node scripts/fetch-font-meta.js
 
       - name: Commit font updates
