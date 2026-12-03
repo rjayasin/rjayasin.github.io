@@ -103,19 +103,20 @@
     return `'${font}', ${FALLBACKS[catOf(font)] || 'serif'}`;
   }
 
+  const SOURCE_NAMES = { google: 'Google Fonts', fontshare: 'Fontshare', typefree: 'Typefree' };
+
+  // Name · date · source, with the source linking to the font's home page.
   function fillInfo(el, font) {
-    el.textContent = '';
+    let text = font;
+    if (state.sort === 'new' && added[font]) text += ` · ${added[font]}`;
+    else if (dateOf(font)) text += ` · ${dateOf(font)}`;
+    el.textContent = `${text} · `;
     const link = document.createElement('a');
     link.href = Common.fontPageUrl(font);
     link.target = '_blank';
     link.rel = 'noopener';
-    link.textContent = font;
+    link.textContent = SOURCE_NAMES[sourceOf(font)];
     el.appendChild(link);
-    const parts = [];
-    if (state.sort === 'new' && added[font]) parts.push(added[font]);
-    else if (dateOf(font)) parts.push(dateOf(font));
-    if (typefree[font]) parts.push(sourceOf(font));
-    if (parts.length) el.appendChild(document.createTextNode(` · ${parts.join(' · ')}`));
   }
 
   function makeCard(font) {
