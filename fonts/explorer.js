@@ -22,8 +22,6 @@
   const menuToggleEl = document.getElementById('menu-toggle');
   const oneLineToggleEl = document.getElementById('one-line-toggle');
 
-  const searchEl = document.getElementById('search');
-  const searchToggleEl = document.getElementById('search-toggle');
   const searchInputEl = document.getElementById('search-input');
 
   const BATCH = 24;
@@ -212,34 +210,7 @@
   });
   fitSelect(sortSelectEl);
 
-  // An icon button that expands into an inline field. Closing clears the
-  // field (and runs onClear); blurring an empty field closes it.
-  function makeExpander(el, toggleEl, fieldEl, onClear) {
-    function setOpen(open, { focus = true } = {}) {
-      el.classList.toggle('open', open);
-      toggleEl.classList.toggle('active', open);
-      toggleEl.setAttribute('aria-expanded', String(open));
-      fieldEl.tabIndex = open ? 0 : -1;
-      if (open) {
-        if (focus) fieldEl.focus();
-      } else if (fieldEl.value) {
-        fieldEl.value = '';
-        onClear();
-      }
-    }
-    // Keep focus in the field when the toggle is pressed, so the blur handler
-    // below doesn't close it a moment before the click toggles it.
-    toggleEl.addEventListener('mousedown', (e) => e.preventDefault());
-    toggleEl.addEventListener('click', () => setOpen(!el.classList.contains('open')));
-    fieldEl.addEventListener('blur', () => {
-      if (!fieldEl.value.trim()) setOpen(false);
-    });
-    return setOpen;
-  }
-
-  // Search: the magnifier expands into a name filter that applies as you type.
-  makeExpander(searchEl, searchToggleEl, searchInputEl, () => applyQuery());
-
+  // Search (in the menu): a name filter that applies as you type.
   function applyQuery() {
     state.query = searchInputEl.value.toLowerCase().split(/\s+/).filter(Boolean);
     reset({ reorder: false });
