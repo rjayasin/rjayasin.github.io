@@ -16,7 +16,8 @@ body {
     background-color 0.2s ease,
     border-color 0.2s ease;
 }
-#single-input {
+#single-input,
+#search-input {
   font: inherit;
   color: #000;
   background: transparent;
@@ -29,19 +30,23 @@ body {
   flex-shrink: 0;
   transition: width 0.2s ease;
 }
-#single-input::placeholder {
+#single-input::placeholder,
+#search-input::placeholder {
   color: #888;
 }
-/* The bar: the menu button, then sample text and search, with the font count
-   on the right. Everything else is in the menu. */
+#search-input {
+  width: 14ch;
+}
+/* The bar: the menu button, then sample text, with the font count on the
+   right. Everything else is in the menu. */
 #bar {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 16px;
   color: #888;
   letter-spacing: 0.05em;
 }
-/* One line at every width: if a long sample or search overflows, it scrolls
+/* One line at every width: if a long sample overflows, it scrolls
    sideways while the menu button stays put. */
 #filters {
   flex: 1 1 auto;
@@ -49,7 +54,7 @@ body {
   display: flex;
   flex-wrap: nowrap;
   align-items: baseline;
-  gap: 4px 8px;
+  gap: 4px 16px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -65,7 +70,6 @@ body {
   gap: 4px;
 }
 #controls button,
-#controls .sep,
 #controls .dot,
 #count {
   white-space: nowrap;
@@ -90,7 +94,6 @@ body {
   opacity: 0.4;
   cursor: default;
 }
-#controls .sep,
 #controls .dot {
   user-select: none;
 }
@@ -155,21 +158,10 @@ body {
   right: 0;
   pointer-events: none;
 }
-/* Sample text and search: an icon that expands into an inline field. The
-   field sits at zero width (and out of the tab order) until opened. */
+/* Sample text: an inline field that sits at zero width until opened. */
 #controls .expander {
   align-items: baseline;
   gap: 0;
-}
-.expander button svg {
-  width: 1em;
-  height: 1em;
-  vertical-align: -0.15em;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .expander input {
   font: inherit;
@@ -419,6 +411,7 @@ body.dark #single-size-buttons button:hover {
   color: #fff;
 }
 body.dark #single-input,
+body.dark #search-input,
 body.dark .dropdown select,
 body.dark .expander input {
   color: #fff;
@@ -457,6 +450,7 @@ body.dark .expander input {
     color: #fff;
   }
   body:not(.light) #single-input,
+  body:not(.light) #search-input,
   body:not(.light) .dropdown select,
   body:not(.light) .expander input {
     color: #fff;
