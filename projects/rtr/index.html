@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ruvan / projects / rtr</title>
+    <link rel="icon" id="favicon" />
+    <link rel="stylesheet" href="/common.css" />
+    <link rel="stylesheet" href="/projects/projects.css" />
+    <script src="/common.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>
+        <a href="/">Ruvan</a><span class="sep"> / </span><a href="/projects/">projects</a
+        ><span class="sep"> / </span>rtr
+      </h1>
+    </header>
+
+    <!-- Also on /projects/; keep the two copies of this <article> in step. -->
+    <article class="project" id="rtr">
+      <h2>rtr</h2>
+      <p class="tagline">A TUI for remote file browsing and rsync transfers</p>
+      <p class="tags"><span>Go</span><span>TUI</span><span>SSH / SFTP</span><span>rsync</span></p>
+      <p class="links">
+        <a href="https://github.com/rjayasin/rtr" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <div class="shot">
+        <img
+          src="/projects/rtr/rtr.png"
+          width="1400"
+          height="861"
+          alt="rtr browsing a NAS with the local pane open and transfers running"
+        />
+      </div>
+      <p>
+        Browse remote hosts over SFTP and download or upload files with <code>rsync</code>. The
+        <code>rsync</code> command and its flags are configurable. Transfers run in the background,
+        so you can keep browsing while they finish.
+      </p>
+    </article>
+
+    <script src="/projects/projects.js"></script>
+  </body>
+</html>

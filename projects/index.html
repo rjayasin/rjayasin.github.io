@@ -6,108 +6,7 @@
     <title>Ruvan / projects</title>
     <link rel="icon" id="favicon" />
     <link rel="stylesheet" href="/common.css" />
-    <style>
-      @font-face {
-        font-family: 'JetBrains Mono';
-        font-display: block;
-        src: url('/fonts/jetbrains-mono.woff2') format('woff2');
-      }
-      body {
-        --muted: #888;
-        --rule: #e9e9e9;
-        --link: #000;
-        font-family: Arial, Helvetica, sans-serif;
-        font-size: 15px;
-        line-height: 1.6;
-        padding: 48px 32px;
-        max-width: 720px;
-      }
-      header {
-        margin-bottom: 15px;
-      }
-      header a {
-        color: var(--link);
-        text-decoration: none;
-      }
-      header a:hover {
-        text-decoration: underline;
-      }
-      h1 {
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 16px;
-        font-weight: normal;
-      }
-      h1 a,
-      h1 .sep {
-        opacity: 0.45;
-      }
-      .project {
-        margin-top: 26px;
-        padding-top: 22px;
-        border-top: 1px solid var(--rule);
-      }
-      .project h2 {
-        font-family:
-          ui-monospace,
-          SFMono-Regular,
-          SF Mono,
-          Menlo,
-          Consolas,
-          Liberation Mono,
-          monospace;
-        font-size: 18px;
-        font-weight: 600;
-      }
-      .project h2 a {
-        color: var(--link);
-        text-decoration: none;
-      }
-      .project h2 a:hover {
-        text-decoration: underline;
-      }
-      .tagline {
-        color: var(--muted);
-      }
-      .project p {
-        margin: 10px 0;
-      }
-      .shot {
-        display: block;
-        margin: 14px 0;
-      }
-      .shot img {
-        display: block;
-        width: 100%;
-        height: auto;
-        border: 1px solid var(--rule);
-        border-radius: 6px;
-      }
-      .tags {
-        color: var(--muted);
-        font-size: 13px;
-      }
-      .tags span + span::before {
-        content: '·';
-        margin: 0 6px;
-      }
-      @media (max-width: 640px) {
-        body {
-          padding: 32px 16px;
-        }
-      }
-      body.dark {
-        --muted: #999;
-        --rule: #2a2a2a;
-        --link: #fff;
-      }
-      @media (prefers-color-scheme: dark) {
-        body:not(.light) {
-          --muted: #999;
-          --rule: #2a2a2a;
-          --link: #fff;
-        }
-      }
-    </style>
+    <link rel="stylesheet" href="/projects/projects.css" />
     <script src="/common.js"></script>
   </head>
   <body>
@@ -115,19 +14,71 @@
       <h1><a href="/">Ruvan</a><span class="sep"> / </span>projects</h1>
     </header>
 
+    <!-- Each project also has its own page; keep the two copies of its <article> in step
+         (here Daybreak shows three of its clips). -->
+    <article class="project" id="daybreak">
+      <h2 class="sans">
+        <a href="/projects/daybreak/">Daybreak</a><span class="status">in development</span>
+      </h2>
+      <p class="tagline">A light, calm iPhone calendar</p>
+      <p class="tags"><span>Swift</span><span>UIKit</span><span>EventKit</span><span>iOS</span></p>
+      <div class="clips three">
+        <figure>
+          <video
+            src="/projects/daybreak/scroll.mp4"
+            poster="/projects/daybreak/scroll.jpg"
+            width="604"
+            height="1314"
+            muted
+            loop
+            playsinline
+          ></video>
+          <figcaption>The grid and agenda scroll together; one tap goes back to today</figcaption>
+        </figure>
+        <figure>
+          <video
+            src="/projects/daybreak/pinch.mp4"
+            poster="/projects/daybreak/pinch.jpg"
+            width="604"
+            height="1314"
+            muted
+            loop
+            playsinline
+          ></video>
+          <figcaption>Pinch the grid to show more or fewer weeks</figcaption>
+        </figure>
+        <figure>
+          <video
+            src="/projects/daybreak/event.mp4"
+            poster="/projects/daybreak/event.jpg"
+            width="604"
+            height="1314"
+            muted
+            loop
+            playsinline
+          ></video>
+          <figcaption>Event details with a map, in dark mode</figcaption>
+        </figure>
+      </div>
+      <p>
+        A continuously scrolling month grid on top, with every other month softly tinted, and an
+        agenda below. The two scroll together: flick through the months and the agenda follows, or
+        scroll the agenda and the grid tracks the day you're on. It shows events from every calendar
+        on the phone (iCloud, Google, Exchange) through EventKit, and answers Google invitations
+        right from the app.
+      </p>
+    </article>
+
     <article class="project" id="rtr">
-      <h2><a href="https://github.com/rjayasin/rtr" target="_blank" rel="noopener">rtr</a></h2>
+      <h2><a href="/projects/rtr/">rtr</a></h2>
       <p class="tagline">A TUI for remote file browsing and rsync transfers</p>
       <p class="tags"><span>Go</span><span>TUI</span><span>SSH / SFTP</span><span>rsync</span></p>
-      <a
-        class="shot"
-        href="https://github.com/rjayasin/rtr"
-        target="_blank"
-        rel="noopener"
-        aria-label="rtr on GitHub"
-      >
+      <p class="links">
+        <a href="https://github.com/rjayasin/rtr" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <a class="shot" href="/projects/rtr/" aria-label="rtr">
         <img
-          src="rtr.png"
+          src="/projects/rtr/rtr.png"
           width="1400"
           height="861"
           loading="lazy"
@@ -141,10 +92,6 @@
       </p>
     </article>
 
-    <script>
-      Common.paintFavicon({ glyph: '🛠️', fontSize: 44, transparent: true });
-      Common.initDarkMode();
-      Common.initSitemapShortcut();
-    </script>
+    <script src="/projects/projects.js"></script>
   </body>
 </html>
