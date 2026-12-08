@@ -24,6 +24,18 @@
         </button>
         <nav id="filters">
           <span class="group expander open" id="sample">
+            <button
+              type="button"
+              id="sample-toggle"
+              title="sample text"
+              aria-label="sample text"
+              aria-controls="sample-input"
+              aria-expanded="true"
+            >
+              <svg viewBox="0 0 10 16" aria-hidden="true">
+                <path d="M2 1.5c2 0 3 .5 3 2v9c0 1.5-1 2-3 2M8 1.5c-2 0-3 .5-3 2v9c0 1.5 1 2 3 2" />
+              </svg>
+            </button>
             <input
               id="sample-input"
               type="text"
@@ -74,14 +86,13 @@
         <div class="row">
           <span class="label">size</span>
           <span class="group" id="size-buttons">
-            <button type="button" data-size="-4" title="smaller samples">a−</button>
-            <span class="dot">·</span>
-            <button type="button" data-size="4" title="larger samples">a+</button>
+            <button type="button" class="size-down" data-size="-4" title="smaller samples" aria-label="smaller samples">A</button>
+            <button type="button" class="size-up" data-size="4" title="larger samples" aria-label="larger samples">A</button>
           </span>
         </div>
         <div class="row">
           <span class="label">layout</span>
-          <span class="group">
+          <span class="group" id="layout">
             <button type="button" id="center-toggle" title="center each font">center</button>
             <span class="dot">·</span>
             <button type="button" id="minimal-toggle" title="tile the samples, without names">minimal</button>
@@ -111,9 +122,8 @@
       <div id="single-top">
         <div id="single-info" class="info"></div>
         <span class="group" id="single-size-buttons">
-          <button type="button" data-size="-4" title="smaller samples">a−</button>
-          <span class="dot">·</span>
-          <button type="button" data-size="4" title="larger samples">a+</button>
+          <button type="button" class="size-down" data-size="-4" title="smaller samples" aria-label="smaller samples">A</button>
+          <button type="button" class="size-up" data-size="4" title="larger samples" aria-label="larger samples">A</button>
         </span>
         <span class="sep">·</span>
         <input

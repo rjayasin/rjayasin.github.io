@@ -108,6 +108,20 @@ body {
 #controls .dot {
   user-select: none;
 }
+/* Sample size: a small A and a big A, shrink and grow. */
+#size-buttons,
+#single-size-buttons {
+  align-items: baseline;
+  gap: 8px;
+}
+#controls .size-down,
+#single-size-buttons .size-down {
+  font-size: 0.8em;
+}
+#controls .size-up,
+#single-size-buttons .size-up {
+  font-size: 1.2em;
+}
 #menu-toggle {
   flex-shrink: 0;
 }
@@ -220,6 +234,31 @@ body {
 }
 #sample input {
   margin-left: 0;
+}
+/* Short on room, the sample field shrinks to an underlined I-bar, which
+   opens back into the field when clicked. */
+#sample-toggle {
+  display: none;
+}
+#controls #sample.compact:not(.open) #sample-toggle {
+  display: inline-block;
+  padding: 2px 4px;
+  border-bottom: 1px dotted currentColor;
+}
+/* Sits on the text baseline, the underline where the field's would be. */
+#sample-toggle svg {
+  display: inline-block;
+  width: 0.6em;
+  height: 1em;
+  vertical-align: -0.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+/* Layout changes the mode at once, so it can measure the result. */
+#sample.instant input {
+  transition: none;
 }
 #sample.open input:placeholder-shown:not(:focus),
 #single-input:placeholder-shown:not(:focus) {
@@ -336,7 +375,6 @@ body {
 }
 #single-size-buttons {
   display: inline-flex;
-  gap: 4px;
   white-space: nowrap;
   user-select: none;
 }
@@ -526,8 +564,14 @@ body.dark .expander input {
     gap: 18px;
     padding: 8px 0;
   }
-  #controls #menu-toggle {
+  #controls #menu-toggle,
+  #controls #size-buttons button,
+  #single-size-buttons button {
     padding: 8px 0;
     margin: -8px 0;
+  }
+  #controls #sample.compact:not(.open) #sample-toggle {
+    padding: 8px 8px 2px;
+    margin: -6px -4px 0;
   }
 }

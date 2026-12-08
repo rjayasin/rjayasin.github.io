@@ -23,8 +23,8 @@
   const oneLineToggleEl = document.getElementById('one-line-toggle');
 
   const searchInputEl = document.getElementById('search-input');
-  // The menu's controls and where each sits (set up with the menu, below).
-  let barItems = null;
+  // The room each of the bar's layout steps frees (set up with the menu).
+  let barGains = null;
 
   const BATCH = 24;
   const state = { cat: 'all', source: 'all', sort: 'random', text: '', query: [] };
@@ -187,9 +187,8 @@
   function fitSelect(el) {
     const n = el.selectedOptions[0].textContent.length;
     el.style.width = `calc(${n} * (1ch + 0.05em) + 1.1em)`;
-    // Its width in the bar changed, so let layoutBar measure it afresh.
-    const item = barItems && barItems.find((it) => it.control.contains(el));
-    if (item) item.width = null;
+    // Widths in the bar changed, so let layoutBar measure afresh.
+    if (barGains) barGains.fill(null);
   }
 
   meta.categories.forEach((label, i) => {
@@ -264,21 +263,24 @@
   });
 
   // When the bar has room, the menu's controls sit in it instead (without
-  // their labels), in menu order; as it narrows, they fold back into the
-  // menu from the last one up, and the menu button only shows while
-  // something is folded. The first `shown` items are inline.
+  // their labels, in menu order), and the menu button only shows while
+  // something is folded away. As the bar narrows, it gives way a step at a
+  // time, least useful first: the controls fold into the menu from search up
+  // to sort, then the sample field shrinks to an I-bar that expands on use,
+  // and last the size buttons fold too.
   const filtersEl = document.getElementById('filters');
   const inlineEl = document.getElementById('inline');
   const sampleEl = document.getElementById('sample');
-  // Unfolding needs this much room to spare, so a control at the edge doesn't
-  // flicker in and out as the sample field nudges by a character.
+  const sampleToggleEl = document.getElementById('sample-toggle');
+  // Stepping back needs this much room to spare, so a control at the edge
+  // doesn't flicker in and out as the sample field nudges by a character.
   const SLACK = 24;
-  barItems = [...menuEl.querySelectorAll('.row')].map((row) => ({
+  const items = [...menuEl.querySelectorAll('.row')].map((row, index) => ({
     row,
+    index,
     control: row.lastElementChild,
-    width: null, // its width inline, measured whenever it's there
+    inline: false,
   }));
-  let shown = 0;
 
   function gapOf(el) {
     return parseFloat(getComputedStyle(el).columnGap) || 0;
@@ -293,50 +295,101 @@
   }
 
   // Moving a node drops its focus; put it back so typing isn't interrupted.
-  function moveKeepingFocus(node, parent) {
+  function moveKeepingFocus(node, parent, before = null) {
     const focused = node.contains(document.activeElement) ? document.activeElement : null;
-    parent.appendChild(node);
+    parent.insertBefore(node, before);
     if (focused) focused.focus({ preventScroll: true });
   }
 
-  function setShown(n) {
-    while (shown < n) {
-      const item = barItems[shown++];
-      moveKeepingFocus(item.control, inlineEl);
-      item.row.hidden = true;
-      item.width = item.control.getBoundingClientRect().width;
-    }
-    while (shown > n) {
-      const item = barItems[--shown];
-      item.row.hidden = false;
+  function setInline(item, on) {
+    if (item.inline === on) return;
+    item.inline = on;
+    item.row.hidden = on;
+    if (on) {
+      const next = items.find((it) => it.inline && it.index > item.index);
+      moveKeepingFocus(item.control, inlineEl, next ? next.control : null);
+    } else {
       // Folding away the field being typed in opens the menu to keep it.
       if (item.control.contains(document.activeElement)) setMenuOpen(true);
       moveKeepingFocus(item.control, item.row);
     }
-    const allShown = shown === barItems.length;
-    menuToggleEl.hidden = allShown;
-    if (allShown) setMenuOpen(false);
+    const allInline = items.every((it) => it.inline);
+    menuToggleEl.hidden = allInline;
+    if (allInline) setMenuOpen(false);
+  }
+
+  // Compact sample: an underlined I-bar that opens into the field when
+  // clicked, and stays open while focused or holding text.
+  let sampleCompact = false;
+  let sampleFocused = false;
+
+  function syncSample() {
+    const open = !sampleCompact || sampleFocused || inputEl.value !== '';
+    sampleEl.classList.toggle('compact', sampleCompact);
+    sampleEl.classList.toggle('open', open);
+    sampleToggleEl.setAttribute('aria-expanded', String(open));
+  }
+
+  function setSampleCompact(on) {
+    sampleCompact = on;
+    // Change size at once, not animated, so it can be measured right away.
+    sampleEl.classList.add('instant');
+    syncSample();
+    void sampleEl.offsetWidth;
+    sampleEl.classList.remove('instant');
+  }
+
+  function focusSample() {
+    sampleFocused = true;
+    syncSample();
+    inputEl.focus();
+  }
+
+  sampleToggleEl.addEventListener('click', focusSample);
+  inputEl.addEventListener('focus', () => {
+    sampleFocused = true;
+    syncSample();
+  });
+  inputEl.addEventListener('blur', () => {
+    sampleFocused = false;
+    syncSample();
+  });
+
+  // The steps, in the order the bar gives way.
+  const byId = (id) => items.find((it) => it.control.id === id);
+  const steps = [
+    ...['search-input', 'layout', 'source', 'cat', 'sort'].map(byId),
+    'compact',
+    byId('size-buttons'),
+  ].map((target) => (on) => (target === 'compact' ? setSampleCompact(on) : setInline(target, !on)));
+  // How much room each step last freed (null: unknown, so try it).
+  barGains = steps.map(() => null);
+  let level = 0;
+
+  function stepForward() {
+    const before = freeSpace();
+    steps[level](true);
+    barGains[level] = freeSpace() - before;
+    level++;
   }
 
   function layoutBar() {
-    while (shown > 0 && freeSpace() < 0) setShown(shown - 1);
-    while (shown < barItems.length) {
-      const next = barItems[shown];
-      // Skip the trial move when the last known width says it can't fit.
-      if (next.width != null) {
-        let room = freeSpace() - next.width - (shown ? gapOf(inlineEl) : gapOf(filtersEl));
-        if (shown === barItems.length - 1) {
-          room += menuToggleEl.getBoundingClientRect().width + gapOf(menuToggleEl.parentElement);
-        }
-        if (room < SLACK) break;
-      }
-      setShown(shown + 1);
+    while (level < steps.length && freeSpace() < 0) stepForward();
+    while (level > 0) {
+      const free = freeSpace();
+      const gain = barGains[level - 1];
+      // Skip the trial when the room it last freed says it can't come back.
+      if (free < SLACK || (gain != null && free - gain < SLACK)) break;
+      level--;
+      steps[level](false);
       if (freeSpace() < SLACK) {
-        setShown(shown - 1);
+        stepForward();
         break;
       }
     }
   }
+
+  for (const item of items) setInline(item, true);
 
   // Re-fit when the bar resizes, the sample text grows or shrinks, or a
   // control changes width (a new dropdown choice); once per frame at most.
@@ -351,7 +404,7 @@
   });
   barObserver.observe(filtersEl);
   barObserver.observe(sampleEl);
-  for (const item of barItems) barObserver.observe(item.control);
+  for (const item of items) barObserver.observe(item.control);
 
   // Single font view: a fixed overlay over the untouched list, so closing it
   // lands back exactly where the user was.
@@ -396,6 +449,7 @@
   function applyText(raw) {
     state.text = raw.trim();
     for (const el of [inputEl, singleInputEl]) el.style.setProperty('--chars', String(el.value.length));
+    if (barGains) barGains.fill(null);
     const samples = listEl.querySelectorAll('.card .sample');
     for (let i = 0; i < samples.length; i++) {
       samples[i].textContent = sampleFor(filtered[i]);
@@ -458,7 +512,8 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === '/') {
       e.preventDefault();
-      (singleEl.hidden ? inputEl : singleInputEl).focus();
+      if (singleEl.hidden) focusSample();
+      else singleInputEl.focus();
     } else if (e.key === '+' || e.key === '=') {
       bumpSampleSize(4);
     } else if (e.key === '-' || e.key === '_') {
