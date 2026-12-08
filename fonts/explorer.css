@@ -100,13 +100,12 @@ body {
 #controls button.active {
   color: #000;
 }
-#controls button:disabled {
-  color: #888;
-  opacity: 0.4;
-  cursor: default;
-}
 #controls .dot {
   user-select: none;
+}
+/* Layout: the view choice, then the center toggle, set a little apart. */
+#controls #layout {
+  gap: 12px;
 }
 /* Sample size: a small A and a big A, shrink and grow. */
 #size-buttons,
@@ -454,9 +453,6 @@ body.dark #controls button:hover,
 body.dark #controls button.active {
   color: #fff;
 }
-body.dark #controls button:disabled {
-  color: #888;
-}
 body.dark #menu {
   background: #1c1c1c;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
@@ -493,9 +489,6 @@ body.dark .expander input {
   body:not(.light) #controls button:hover,
   body:not(.light) #controls button.active {
     color: #fff;
-  }
-  body:not(.light) #controls button:disabled {
-    color: #888;
   }
   body:not(.light) #menu {
     background: #1c1c1c;

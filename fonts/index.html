@@ -96,13 +96,26 @@
         <div class="row">
           <span class="label">layout</span>
           <span class="group" id="layout">
-            <button type="button" id="center-toggle" title="center each font">center</button>
-            <span class="dot">·</span>
-            <button type="button" id="minimal-toggle" title="tile the samples, without names">minimal</button>
-            <span class="dot">·</span>
-            <button type="button" id="one-line-toggle" title="one sample per line (in minimal)" disabled>
-              one line
-            </button>
+            <span class="group" id="view" role="group" aria-label="view">
+              <button
+                type="button"
+                data-view="full"
+                class="active"
+                aria-pressed="true"
+                title="each sample with its name, date and source"
+              >
+                full
+              </button>
+              <span class="dot">·</span>
+              <button type="button" data-view="tiles" aria-pressed="false" title="samples tiled side by side, no names">
+                tiles
+              </button>
+              <span class="dot">·</span>
+              <button type="button" data-view="lines" aria-pressed="false" title="one sample per line, no names">
+                lines
+              </button>
+            </span>
+            <button type="button" id="center-toggle" aria-pressed="false" title="center each font">center</button>
           </span>
         </div>
         <div class="row">

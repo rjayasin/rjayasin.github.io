@@ -17,10 +17,9 @@
   const sortSelectEl = document.getElementById('sort-select');
   const sizeButtonsEl = document.getElementById('size-buttons');
   const centerToggleEl = document.getElementById('center-toggle');
-  const minimalToggleEl = document.getElementById('minimal-toggle');
+  const viewEl = document.getElementById('view');
   const menuEl = document.getElementById('menu');
   const menuToggleEl = document.getElementById('menu-toggle');
-  const oneLineToggleEl = document.getElementById('one-line-toggle');
 
   const searchInputEl = document.getElementById('search-input');
   // The room each of the bar's layout steps frees (set up with the menu).
@@ -233,20 +232,25 @@
   });
 
   centerToggleEl.addEventListener('click', () => {
-    centerToggleEl.classList.toggle('active', listEl.classList.toggle('centered'));
+    const on = listEl.classList.toggle('centered');
+    centerToggleEl.classList.toggle('active', on);
+    centerToggleEl.setAttribute('aria-pressed', String(on));
   });
 
-  minimalToggleEl.addEventListener('click', () => {
-    const on = listEl.classList.toggle('minimal');
-    minimalToggleEl.classList.toggle('active', on);
-    // One line only applies to minimal's tiles.
-    oneLineToggleEl.disabled = !on;
-    // Tiled cards are much shorter, so top the list back up right away.
-    fill();
-  });
-
-  oneLineToggleEl.addEventListener('click', () => {
-    oneLineToggleEl.classList.toggle('active', listEl.classList.toggle('one-line'));
+  // View: full cards with names, or just the samples, tiled side by side or
+  // one per line. One choice of three, so lines never waits on tiles.
+  viewEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-view]');
+    if (!btn) return;
+    const view = btn.dataset.view;
+    listEl.classList.toggle('minimal', view !== 'full');
+    listEl.classList.toggle('one-line', view === 'lines');
+    for (const b of viewEl.querySelectorAll('button')) {
+      const on = b === btn;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+    // Samples without names are much shorter, so top the list back up now.
     fill();
   });
 
@@ -314,7 +318,9 @@
       moveKeepingFocus(item.control, inlineEl, next ? next.control : null);
     } else {
       // Folding away the field being typed in opens the menu to keep it.
-      if (item.control.contains(document.activeElement)) setMenuOpen(true);
+      // (Only a text field: a focused button is just the last one clicked.)
+      const active = document.activeElement;
+      if (active && active.tagName === 'INPUT' && item.control.contains(active)) setMenuOpen(true);
       moveKeepingFocus(item.control, item.row);
     }
     // (This step's measured gain already counts the new text.)
