@@ -17,12 +17,13 @@
   const sortSelectEl = document.getElementById('sort-select');
   const sizeButtonsEl = document.getElementById('size-buttons');
   const centerToggleEl = document.getElementById('center-toggle');
-  const minimalToggleEl = document.getElementById('minimal-toggle');
+  const viewEl = document.getElementById('view');
   const menuEl = document.getElementById('menu');
   const menuToggleEl = document.getElementById('menu-toggle');
-  const oneLineToggleEl = document.getElementById('one-line-toggle');
 
   const searchInputEl = document.getElementById('search-input');
+  // The room each of the bar's layout steps frees (set up with the menu).
+  let barGains = null;
 
   const BATCH = 24;
   const state = { cat: 'all', source: 'all', sort: 'random', text: '', query: [] };
@@ -180,11 +181,17 @@
   );
   observer.observe(sentinelEl);
 
-  // A select is as wide as its longest option; fit it to the chosen one so
-  // the caret hugs the label. (The bar is monospace, so ch counts exactly.)
-  function fitSelect(el) {
-    const n = el.selectedOptions[0].textContent.length;
-    el.style.width = `calc(${n} * (1ch + 0.05em) + 1.1em)`;
+  // Each dropdown shows its choice as plain text, with the select laid
+  // invisibly over it. In the bar, which has no labels, one left at its
+  // default (the first option) reads as what it sets, "sort" say, and dims.
+  function syncDropdown(el, { remeasure = true } = {}) {
+    const wrap = el.parentElement;
+    const isDefault = el.selectedIndex === 0;
+    wrap.classList.toggle('default', isDefault);
+    wrap.querySelector('.value').textContent =
+      isDefault && wrap.closest('#inline') ? wrap.dataset.name : el.selectedOptions[0].textContent;
+    // Widths in the bar changed, so let layoutBar measure afresh.
+    if (remeasure && barGains) barGains.fill(null);
   }
 
   meta.categories.forEach((label, i) => {
@@ -193,23 +200,23 @@
 
   catSelectEl.addEventListener('change', () => {
     state.cat = catSelectEl.value === 'all' ? 'all' : Number(catSelectEl.value);
-    fitSelect(catSelectEl);
+    syncDropdown(catSelectEl);
     reset();
   });
-  fitSelect(catSelectEl);
+  syncDropdown(catSelectEl);
 
   sourceSelectEl.addEventListener('change', () => {
     state.source = sourceSelectEl.value;
-    fitSelect(sourceSelectEl);
+    syncDropdown(sourceSelectEl);
     reset();
   });
 
   sortSelectEl.addEventListener('change', () => {
     state.sort = sortSelectEl.value;
-    fitSelect(sortSelectEl);
+    syncDropdown(sortSelectEl);
     reset();
   });
-  fitSelect(sortSelectEl);
+  syncDropdown(sortSelectEl);
 
   // Search (in the menu): a name filter that applies as you type.
   function applyQuery() {
@@ -225,20 +232,25 @@
   });
 
   centerToggleEl.addEventListener('click', () => {
-    centerToggleEl.classList.toggle('active', listEl.classList.toggle('centered'));
+    const on = listEl.classList.toggle('centered');
+    centerToggleEl.classList.toggle('active', on);
+    centerToggleEl.setAttribute('aria-pressed', String(on));
   });
 
-  minimalToggleEl.addEventListener('click', () => {
-    const on = listEl.classList.toggle('minimal');
-    minimalToggleEl.classList.toggle('active', on);
-    // One line only applies to minimal's tiles.
-    oneLineToggleEl.disabled = !on;
-    // Tiled cards are much shorter, so top the list back up right away.
-    fill();
-  });
-
-  oneLineToggleEl.addEventListener('click', () => {
-    oneLineToggleEl.classList.toggle('active', listEl.classList.toggle('one-line'));
+  // View: full cards with names, or just the samples, tiled side by side or
+  // one per line. One choice of three, so lines never waits on tiles.
+  viewEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-view]');
+    if (!btn) return;
+    const view = btn.dataset.view;
+    listEl.classList.toggle('minimal', view !== 'full');
+    listEl.classList.toggle('one-line', view === 'lines');
+    for (const b of viewEl.querySelectorAll('button')) {
+      const on = b === btn;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+    // Samples without names are much shorter, so top the list back up now.
     fill();
   });
 
@@ -257,6 +269,154 @@
     if (menuEl.hidden || menuEl.contains(e.target) || menuToggleEl.contains(e.target)) return;
     setMenuOpen(false);
   });
+
+  // When the bar has room, the menu's controls sit in it instead (without
+  // their labels, in menu order), and the menu button only shows while
+  // something is folded away. As the bar narrows, it gives way a step at a
+  // time, least useful first: the controls fold into the menu from search up
+  // to sort, then the sample field shrinks to an I-bar that expands on use,
+  // and last the size buttons fold too.
+  const filtersEl = document.getElementById('filters');
+  const inlineEl = document.getElementById('inline');
+  const sampleEl = document.getElementById('sample');
+  const sampleToggleEl = document.getElementById('sample-toggle');
+  // Stepping back needs this much room to spare, so a control at the edge
+  // doesn't flicker in and out as the sample field nudges by a character.
+  const SLACK = 24;
+  const items = [...menuEl.querySelectorAll('.row')].map((row, index) => ({
+    row,
+    index,
+    control: row.lastElementChild,
+    inline: false,
+  }));
+
+  function gapOf(el) {
+    return parseFloat(getComputedStyle(el).columnGap) || 0;
+  }
+
+  // Room left in the bar's flexible part: negative when it overflows.
+  function freeSpace() {
+    const kids = [...filtersEl.children].filter((el) => el.getClientRects().length);
+    let used = gapOf(filtersEl) * (kids.length - 1);
+    for (const el of kids) used += el.getBoundingClientRect().width;
+    return filtersEl.clientWidth - used;
+  }
+
+  // Moving a node drops its focus; put it back so typing isn't interrupted.
+  function moveKeepingFocus(node, parent, before = null) {
+    const focused = node.contains(document.activeElement) ? document.activeElement : null;
+    parent.insertBefore(node, before);
+    if (focused) focused.focus({ preventScroll: true });
+  }
+
+  function setInline(item, on) {
+    if (item.inline === on) return;
+    item.inline = on;
+    item.row.hidden = on;
+    if (on) {
+      const next = items.find((it) => it.inline && it.index > item.index);
+      moveKeepingFocus(item.control, inlineEl, next ? next.control : null);
+    } else {
+      // Folding away the field being typed in opens the menu to keep it.
+      // (Only a text field: a focused button is just the last one clicked.)
+      const active = document.activeElement;
+      if (active && active.tagName === 'INPUT' && item.control.contains(active)) setMenuOpen(true);
+      moveKeepingFocus(item.control, item.row);
+    }
+    // (This step's measured gain already counts the new text.)
+    for (const el of item.control.querySelectorAll('select')) syncDropdown(el, { remeasure: false });
+    const allInline = items.every((it) => it.inline);
+    menuToggleEl.hidden = allInline;
+    if (allInline) setMenuOpen(false);
+  }
+
+  // Compact sample: an underlined I-bar that opens into the field when
+  // clicked, and stays open while focused or holding text.
+  let sampleCompact = false;
+  let sampleFocused = false;
+
+  function syncSample() {
+    const open = !sampleCompact || sampleFocused || inputEl.value !== '';
+    sampleEl.classList.toggle('compact', sampleCompact);
+    sampleEl.classList.toggle('open', open);
+    sampleToggleEl.setAttribute('aria-expanded', String(open));
+  }
+
+  function setSampleCompact(on) {
+    sampleCompact = on;
+    // Change size at once, not animated, so it can be measured right away.
+    sampleEl.classList.add('instant');
+    syncSample();
+    void sampleEl.offsetWidth;
+    sampleEl.classList.remove('instant');
+  }
+
+  function focusSample() {
+    sampleFocused = true;
+    syncSample();
+    inputEl.focus();
+  }
+
+  sampleToggleEl.addEventListener('click', focusSample);
+  inputEl.addEventListener('focus', () => {
+    sampleFocused = true;
+    syncSample();
+  });
+  inputEl.addEventListener('blur', () => {
+    sampleFocused = false;
+    syncSample();
+  });
+
+  // The steps, in the order the bar gives way.
+  const byId = (id) => items.find((it) => it.control.id === id);
+  const steps = [
+    ...['search-input', 'layout', 'source', 'cat', 'sort'].map(byId),
+    'compact',
+    byId('size-buttons'),
+  ].map((target) => (on) => (target === 'compact' ? setSampleCompact(on) : setInline(target, !on)));
+  // How much room each step last freed (null: unknown, so try it).
+  barGains = steps.map(() => null);
+  let level = 0;
+
+  function stepForward() {
+    const before = freeSpace();
+    steps[level](true);
+    barGains[level] = freeSpace() - before;
+    level++;
+  }
+
+  function layoutBar() {
+    while (level < steps.length && freeSpace() < 0) stepForward();
+    while (level > 0) {
+      const free = freeSpace();
+      const gain = barGains[level - 1];
+      // Skip the trial when the room it last freed says it can't come back.
+      if (free < SLACK || (gain != null && free - gain < SLACK)) break;
+      level--;
+      steps[level](false);
+      if (freeSpace() < SLACK) {
+        stepForward();
+        break;
+      }
+    }
+  }
+
+  for (const item of items) setInline(item, true);
+
+  // Re-fit when the bar resizes, the sample text grows or shrinks, or a
+  // control changes width (a new dropdown choice); once per frame at most.
+  let layoutQueued = false;
+  const barObserver = new ResizeObserver(() => {
+    if (layoutQueued) return;
+    layoutQueued = true;
+    requestAnimationFrame(() => {
+      layoutQueued = false;
+      layoutBar();
+    });
+  });
+  barObserver.observe(filtersEl);
+  barObserver.observe(sampleEl);
+  for (const item of items) barObserver.observe(item.control);
 
   // Single font view: a fixed overlay over the untouched list, so closing it
   // lands back exactly where the user was.
@@ -301,6 +461,7 @@
   function applyText(raw) {
     state.text = raw.trim();
     for (const el of [inputEl, singleInputEl]) el.style.setProperty('--chars', String(el.value.length));
+    if (barGains) barGains.fill(null);
     const samples = listEl.querySelectorAll('.card .sample');
     for (let i = 0; i < samples.length; i++) {
       samples[i].textContent = sampleFor(filtered[i]);
@@ -363,7 +524,8 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === '/') {
       e.preventDefault();
-      (singleEl.hidden ? inputEl : singleInputEl).focus();
+      if (singleEl.hidden) focusSample();
+      else singleInputEl.focus();
     } else if (e.key === '+' || e.key === '=') {
       bumpSampleSize(4);
     } else if (e.key === '-' || e.key === '_') {
@@ -378,9 +540,10 @@
     sourceSelectEl.value = linkedSource;
     state.source = linkedSource;
   }
-  fitSelect(sourceSelectEl);
+  syncDropdown(sourceSelectEl);
 
   reset();
+  layoutBar();
 
   // ?font=Name opens that font's single view; ?text= sets the sample text.
   const linkedText = params.get('text');

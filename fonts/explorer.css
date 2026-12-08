@@ -38,7 +38,8 @@ body {
   width: 14ch;
 }
 /* The bar: the menu button, then sample text, with the font count on the
-   right. Everything else is in the menu. */
+   right. The menu's controls sit inline before the count while they fit;
+   whatever doesn't fit folds back into the menu (see layoutBar). */
 #bar {
   display: flex;
   align-items: baseline;
@@ -61,8 +62,18 @@ body {
 #filters::-webkit-scrollbar {
   display: none;
 }
-#count {
-  margin-left: auto;
+#sample {
+  margin-right: auto;
+}
+#inline {
+  display: flex;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  align-items: baseline;
+  gap: 16px;
+}
+#inline:empty {
+  display: none;
 }
 #controls .group {
   display: inline-flex;
@@ -89,13 +100,26 @@ body {
 #controls button.active {
   color: #000;
 }
-#controls button:disabled {
-  color: #888;
-  opacity: 0.4;
-  cursor: default;
-}
 #controls .dot {
   user-select: none;
+}
+/* Layout: the view choice, then the center toggle, set a little apart. */
+#controls #layout {
+  gap: 12px;
+}
+/* Sample size: a small A and a big A, shrink and grow. */
+#size-buttons,
+#single-size-buttons {
+  align-items: baseline;
+  gap: 8px;
+}
+#controls .size-down,
+#single-size-buttons .size-down {
+  font-size: 0.8em;
+}
+#controls .size-up,
+#single-size-buttons .size-up {
+  font-size: 1.2em;
 }
 #menu-toggle {
   flex-shrink: 0;
@@ -124,7 +148,12 @@ body {
   padding: 5px 0;
   white-space: nowrap;
 }
-#menu .row + .row {
+#menu .row[hidden] {
+  display: none;
+}
+/* A divider above each shown row but the first (rows whose control is
+   inline in the bar are hidden, and those are always the leading ones). */
+#menu .row:not([hidden]) ~ .row {
   border-top: 1px solid rgba(128, 128, 128, 0.15);
 }
 #menu .label {
@@ -132,31 +161,45 @@ body {
   width: calc(8 * (1ch + 0.05em));
 }
 /* Sort, category and source: native dropdowns dressed as plain text, with a
-   caret drawn beside them. */
-.dropdown {
+   caret beside them. The text is a span; the select sits over it unseen,
+   so it still opens the native list of choices. */
+#controls .dropdown {
   position: relative;
   align-items: baseline;
+  gap: 6px;
 }
 .dropdown select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   font: inherit;
   letter-spacing: inherit;
-  color: #000;
-  background: transparent;
   border: none;
-  border-radius: 0;
-  outline: none;
-  padding: 0 1.1em 0 0;
+  padding: 0;
   margin: 0;
   appearance: none;
+  opacity: 0;
   cursor: pointer;
 }
-.dropdown select:focus-visible {
+.dropdown:has(select:focus-visible) {
   outline: 1px dotted currentColor;
 }
+.dropdown .value {
+  color: #000;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
 .dropdown .caret {
-  position: absolute;
-  right: 0;
   pointer-events: none;
+}
+/* In the bar, a dropdown left at its default is dimmed like the buttons,
+   brightening on hover; a choice made stands out. */
+#inline .dropdown.default .value {
+  color: #888;
+}
+#inline .dropdown.default:hover .value {
+  color: #000;
 }
 /* Sample text: an inline field that sits at zero width until opened. */
 #controls .expander {
@@ -204,6 +247,31 @@ body {
 }
 #sample input {
   margin-left: 0;
+}
+/* Short on room, the sample field shrinks to an underlined I-bar, which
+   opens back into the field when clicked. */
+#sample-toggle {
+  display: none;
+}
+#controls #sample.compact:not(.open) #sample-toggle {
+  display: inline-block;
+  padding: 2px 4px;
+  border-bottom: 1px dotted currentColor;
+}
+/* Sits on the text baseline, the underline where the field's would be. */
+#sample-toggle svg {
+  display: inline-block;
+  width: 0.6em;
+  height: 1em;
+  vertical-align: -0.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+/* Layout changes the mode at once, so it can measure the result. */
+#sample.instant input {
+  transition: none;
 }
 #sample.open input:placeholder-shown:not(:focus),
 #single-input:placeholder-shown:not(:focus) {
@@ -320,7 +388,6 @@ body {
 }
 #single-size-buttons {
   display: inline-flex;
-  gap: 4px;
   white-space: nowrap;
   user-select: none;
 }
@@ -386,9 +453,6 @@ body.dark #controls button:hover,
 body.dark #controls button.active {
   color: #fff;
 }
-body.dark #controls button:disabled {
-  color: #888;
-}
 body.dark #menu {
   background: #1c1c1c;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
@@ -412,7 +476,8 @@ body.dark #single-size-buttons button:hover {
 }
 body.dark #single-input,
 body.dark #search-input,
-body.dark .dropdown select,
+body.dark .dropdown .value,
+body.dark #inline .dropdown.default:hover .value,
 body.dark .expander input {
   color: #fff;
 }
@@ -424,9 +489,6 @@ body.dark .expander input {
   body:not(.light) #controls button:hover,
   body:not(.light) #controls button.active {
     color: #fff;
-  }
-  body:not(.light) #controls button:disabled {
-    color: #888;
   }
   body:not(.light) #menu {
     background: #1c1c1c;
@@ -451,7 +513,8 @@ body.dark .expander input {
   }
   body:not(.light) #single-input,
   body:not(.light) #search-input,
-  body:not(.light) .dropdown select,
+  body:not(.light) .dropdown .value,
+  body:not(.light) #inline .dropdown.default:hover .value,
   body:not(.light) .expander input {
     color: #fff;
   }
@@ -510,8 +573,14 @@ body.dark .expander input {
     gap: 18px;
     padding: 8px 0;
   }
-  #controls #menu-toggle {
+  #controls #menu-toggle,
+  #controls #size-buttons button,
+  #single-size-buttons button {
     padding: 8px 0;
     margin: -8px 0;
+  }
+  #controls #sample.compact:not(.open) #sample-toggle {
+    padding: 8px 8px 2px;
+    margin: -6px -4px 0;
   }
 }
