@@ -37,9 +37,7 @@ body {
 #search-input {
   width: 14ch;
 }
-/* The bar: the menu button, then sample text, with the font count on the
-   right. The menu's controls sit inline before the count while they fit;
-   whatever doesn't fit folds back into the menu (see layoutBar). */
+/* Menu controls that fit sit inline; see layoutBar. */
 #bar {
   display: flex;
   align-items: baseline;
@@ -103,11 +101,9 @@ body {
 #controls .dot {
   user-select: none;
 }
-/* Layout: the view choice, then the center toggle, set a little apart. */
 #controls #layout {
   gap: 12px;
 }
-/* Sample size: a small A and a big A, shrink and grow. */
 #size-buttons,
 #single-size-buttons {
   align-items: baseline;
@@ -137,9 +133,7 @@ body {
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
   color: #888;
   letter-spacing: 0.05em;
-  /* A quick fade each way. Shown, it turns visible at once and fades in;
-     hidden, it fades out, then turns invisible (out of reach of clicks,
-     focus and screen readers) once the fade is done. */
+  /* visibility flips after the fade-out. */
   transition:
     opacity 0.12s ease,
     visibility 0s;
@@ -163,8 +157,7 @@ body {
 #menu .row[hidden] {
   display: none;
 }
-/* A divider above each shown row but the first (rows whose control is
-   inline in the bar are hidden, and those are always the leading ones). */
+/* Divider above each visible row but the first. */
 #menu .row:not([hidden]) ~ .row {
   border-top: 1px solid rgba(128, 128, 128, 0.15);
 }
@@ -172,9 +165,7 @@ body {
   flex-shrink: 0;
   width: calc(8 * (1ch + 0.05em));
 }
-/* Sort, category and source: native dropdowns dressed as plain text, with a
-   caret beside them. The text is a span; the select sits over it unseen,
-   so it still opens the native list of choices. */
+/* An invisible native select over a text span. */
 #controls .dropdown {
   position: relative;
   align-items: baseline;
@@ -205,8 +196,6 @@ body {
 .dropdown .caret {
   pointer-events: none;
 }
-/* In the bar, a dropdown left at its default is dimmed like the buttons,
-   brightening on hover; a choice made stands out. */
 #inline .dropdown.default .value {
   color: #888;
 }
@@ -260,8 +249,6 @@ body {
 #sample input {
   margin-left: 0;
 }
-/* Short on room, the sample field shrinks to an underlined I-bar, which
-   opens back into the field when clicked. */
 #sample-toggle {
   display: none;
 }
@@ -270,7 +257,6 @@ body {
   padding: 2px 4px;
   border-bottom: 1px dotted currentColor;
 }
-/* Sits on the text baseline, the underline where the field's would be. */
 #sample-toggle svg {
   display: inline-block;
   width: 0.6em;
@@ -281,7 +267,6 @@ body {
   stroke-width: 1.2;
   stroke-linecap: round;
 }
-/* Layout changes the mode at once, so it can measure the result. */
 #sample.instant input {
   transition: none;
 }
