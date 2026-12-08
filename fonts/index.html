@@ -53,33 +53,36 @@
       <div id="menu" hidden>
         <div class="row">
           <span class="label">sort</span>
-          <span class="group dropdown" id="sort">
+          <span class="group dropdown" id="sort" data-name="sort">
             <select id="sort-select" aria-label="sort order">
               <option value="random">random</option>
               <option value="new">newest</option>
               <option value="abc">abc</option>
             </select>
+            <span class="value" aria-hidden="true"></span>
             <span class="caret" aria-hidden="true">▾</span>
           </span>
         </div>
         <div class="row">
           <span class="label">category</span>
-          <span class="group dropdown" id="cat">
+          <span class="group dropdown" id="cat" data-name="category">
             <select id="cat-select" aria-label="category">
               <option value="all">all categories</option>
             </select>
+            <span class="value" aria-hidden="true"></span>
             <span class="caret" aria-hidden="true">▾</span>
           </span>
         </div>
         <div class="row">
           <span class="label">source</span>
-          <span class="group dropdown" id="source">
+          <span class="group dropdown" id="source" data-name="source">
             <select id="source-select" aria-label="source">
               <option value="all">all sources</option>
               <option value="google">google</option>
               <option value="typefree">typefree</option>
               <option value="fontshare">fontshare</option>
             </select>
+            <span class="value" aria-hidden="true"></span>
             <span class="caret" aria-hidden="true">▾</span>
           </span>
         </div>

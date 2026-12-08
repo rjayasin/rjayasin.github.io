@@ -182,13 +182,17 @@
   );
   observer.observe(sentinelEl);
 
-  // A select is as wide as its longest option; fit it to the chosen one so
-  // the caret hugs the label. (The bar is monospace, so ch counts exactly.)
-  function fitSelect(el) {
-    const n = el.selectedOptions[0].textContent.length;
-    el.style.width = `calc(${n} * (1ch + 0.05em) + 1.1em)`;
+  // Each dropdown shows its choice as plain text, with the select laid
+  // invisibly over it. In the bar, which has no labels, one left at its
+  // default (the first option) reads as what it sets, "sort" say, and dims.
+  function syncDropdown(el, { remeasure = true } = {}) {
+    const wrap = el.parentElement;
+    const isDefault = el.selectedIndex === 0;
+    wrap.classList.toggle('default', isDefault);
+    wrap.querySelector('.value').textContent =
+      isDefault && wrap.closest('#inline') ? wrap.dataset.name : el.selectedOptions[0].textContent;
     // Widths in the bar changed, so let layoutBar measure afresh.
-    if (barGains) barGains.fill(null);
+    if (remeasure && barGains) barGains.fill(null);
   }
 
   meta.categories.forEach((label, i) => {
@@ -197,23 +201,23 @@
 
   catSelectEl.addEventListener('change', () => {
     state.cat = catSelectEl.value === 'all' ? 'all' : Number(catSelectEl.value);
-    fitSelect(catSelectEl);
+    syncDropdown(catSelectEl);
     reset();
   });
-  fitSelect(catSelectEl);
+  syncDropdown(catSelectEl);
 
   sourceSelectEl.addEventListener('change', () => {
     state.source = sourceSelectEl.value;
-    fitSelect(sourceSelectEl);
+    syncDropdown(sourceSelectEl);
     reset();
   });
 
   sortSelectEl.addEventListener('change', () => {
     state.sort = sortSelectEl.value;
-    fitSelect(sortSelectEl);
+    syncDropdown(sortSelectEl);
     reset();
   });
-  fitSelect(sortSelectEl);
+  syncDropdown(sortSelectEl);
 
   // Search (in the menu): a name filter that applies as you type.
   function applyQuery() {
@@ -313,6 +317,8 @@
       if (item.control.contains(document.activeElement)) setMenuOpen(true);
       moveKeepingFocus(item.control, item.row);
     }
+    // (This step's measured gain already counts the new text.)
+    for (const el of item.control.querySelectorAll('select')) syncDropdown(el, { remeasure: false });
     const allInline = items.every((it) => it.inline);
     menuToggleEl.hidden = allInline;
     if (allInline) setMenuOpen(false);
@@ -528,7 +534,7 @@
     sourceSelectEl.value = linkedSource;
     state.source = linkedSource;
   }
-  fitSelect(sourceSelectEl);
+  syncDropdown(sourceSelectEl);
 
   reset();
   layoutBar();

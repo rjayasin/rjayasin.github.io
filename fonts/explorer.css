@@ -162,31 +162,45 @@ body {
   width: calc(8 * (1ch + 0.05em));
 }
 /* Sort, category and source: native dropdowns dressed as plain text, with a
-   caret drawn beside them. */
-.dropdown {
+   caret beside them. The text is a span; the select sits over it unseen,
+   so it still opens the native list of choices. */
+#controls .dropdown {
   position: relative;
   align-items: baseline;
+  gap: 6px;
 }
 .dropdown select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   font: inherit;
   letter-spacing: inherit;
-  color: #000;
-  background: transparent;
   border: none;
-  border-radius: 0;
-  outline: none;
-  padding: 0 1.1em 0 0;
+  padding: 0;
   margin: 0;
   appearance: none;
+  opacity: 0;
   cursor: pointer;
 }
-.dropdown select:focus-visible {
+.dropdown:has(select:focus-visible) {
   outline: 1px dotted currentColor;
 }
+.dropdown .value {
+  color: #000;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
 .dropdown .caret {
-  position: absolute;
-  right: 0;
   pointer-events: none;
+}
+/* In the bar, a dropdown left at its default is dimmed like the buttons,
+   brightening on hover; a choice made stands out. */
+#inline .dropdown.default .value {
+  color: #888;
+}
+#inline .dropdown.default:hover .value {
+  color: #000;
 }
 /* Sample text: an inline field that sits at zero width until opened. */
 #controls .expander {
@@ -466,7 +480,8 @@ body.dark #single-size-buttons button:hover {
 }
 body.dark #single-input,
 body.dark #search-input,
-body.dark .dropdown select,
+body.dark .dropdown .value,
+body.dark #inline .dropdown.default:hover .value,
 body.dark .expander input {
   color: #fff;
 }
@@ -505,7 +520,8 @@ body.dark .expander input {
   }
   body:not(.light) #single-input,
   body:not(.light) #search-input,
-  body:not(.light) .dropdown select,
+  body:not(.light) .dropdown .value,
+  body:not(.light) #inline .dropdown.default:hover .value,
   body:not(.light) .expander input {
     color: #fff;
   }
