@@ -137,9 +137,21 @@ body {
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
   color: #888;
   letter-spacing: 0.05em;
+  /* A quick fade each way. Shown, it turns visible at once and fades in;
+     hidden, it fades out, then turns invisible (out of reach of clicks,
+     focus and screen readers) once the fade is done. */
+  transition:
+    opacity 0.12s ease,
+    visibility 0s;
 }
 #menu[hidden] {
-  display: none;
+  display: block;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.12s ease,
+    visibility 0s 0.12s;
 }
 #menu .row {
   display: flex;
