@@ -265,10 +265,27 @@
 
   menuToggleEl.addEventListener('click', () => setMenuOpen(menuEl.hidden));
 
+  // A press outside closes it. If that press lands on the page below the bar,
+  // its click only dismisses the menu: it doesn't also open a font or follow
+  // a link. Presses on the bar's other controls still work at once.
+  const controlsEl = document.getElementById('controls');
+  let swallowClick = false;
   document.addEventListener('pointerdown', (e) => {
+    swallowClick = false;
     if (menuEl.hidden || menuEl.contains(e.target) || menuToggleEl.contains(e.target)) return;
     setMenuOpen(false);
+    swallowClick = !controlsEl.contains(e.target);
   });
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!swallowClick) return;
+      swallowClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    true
+  );
 
   // When the bar has room, the menu's controls sit in it instead (without
   // their labels, in menu order), and the menu button only shows while
