@@ -24,6 +24,18 @@
         </button>
         <nav id="filters">
           <span class="group expander open" id="sample">
+            <button
+              type="button"
+              id="sample-toggle"
+              title="sample text"
+              aria-label="sample text"
+              aria-controls="sample-input"
+              aria-expanded="true"
+            >
+              <svg viewBox="0 0 10 16" aria-hidden="true">
+                <path d="M2 1.5c2 0 3 .5 3 2v9c0 1.5-1 2-3 2M8 1.5c-2 0-3 .5-3 2v9c0 1.5 1 2 3 2" />
+              </svg>
+            </button>
             <input
               id="sample-input"
               type="text"
@@ -34,60 +46,76 @@
             />
             <button type="button" class="clear" id="sample-clear" title="clear" aria-label="clear sample text">×</button>
           </span>
+          <span id="inline"></span>
           <span id="count"></span>
         </nav>
       </div>
       <div id="menu" hidden>
         <div class="row">
           <span class="label">sort</span>
-          <span class="group dropdown" id="sort">
+          <span class="group dropdown" id="sort" data-name="sort">
             <select id="sort-select" aria-label="sort order">
               <option value="random">random</option>
               <option value="new">newest</option>
               <option value="abc">abc</option>
             </select>
+            <span class="value" aria-hidden="true"></span>
             <span class="caret" aria-hidden="true">▾</span>
           </span>
         </div>
         <div class="row">
           <span class="label">category</span>
-          <span class="group dropdown" id="cat">
+          <span class="group dropdown" id="cat" data-name="category">
             <select id="cat-select" aria-label="category">
-              <option value="all">all</option>
+              <option value="all">all categories</option>
             </select>
+            <span class="value" aria-hidden="true"></span>
             <span class="caret" aria-hidden="true">▾</span>
           </span>
         </div>
         <div class="row">
           <span class="label">source</span>
-          <span class="group dropdown" id="source">
+          <span class="group dropdown" id="source" data-name="source">
             <select id="source-select" aria-label="source">
               <option value="all">all sources</option>
               <option value="google">google</option>
               <option value="typefree">typefree</option>
               <option value="fontshare">fontshare</option>
             </select>
+            <span class="value" aria-hidden="true"></span>
             <span class="caret" aria-hidden="true">▾</span>
           </span>
         </div>
         <div class="row">
           <span class="label">size</span>
           <span class="group" id="size-buttons">
-            <button type="button" data-size="-4" title="smaller samples">a−</button>
-            <span class="dot">·</span>
-            <button type="button" data-size="4" title="larger samples">a+</button>
+            <button type="button" class="size-down" data-size="-4" title="smaller samples" aria-label="smaller samples">A</button>
+            <button type="button" class="size-up" data-size="4" title="larger samples" aria-label="larger samples">A</button>
           </span>
         </div>
         <div class="row">
           <span class="label">layout</span>
-          <span class="group">
-            <button type="button" id="center-toggle" title="center each font">center</button>
-            <span class="dot">·</span>
-            <button type="button" id="minimal-toggle" title="tile the samples, without names">minimal</button>
-            <span class="dot">·</span>
-            <button type="button" id="one-line-toggle" title="one sample per line (in minimal)" disabled>
-              one line
-            </button>
+          <span class="group" id="layout">
+            <span class="group" id="view" role="group" aria-label="view">
+              <button
+                type="button"
+                data-view="full"
+                class="active"
+                aria-pressed="true"
+                title="each sample with its name, date and source"
+              >
+                full
+              </button>
+              <span class="dot">·</span>
+              <button type="button" data-view="tiles" aria-pressed="false" title="samples tiled side by side, no names">
+                tiles
+              </button>
+              <span class="dot">·</span>
+              <button type="button" data-view="lines" aria-pressed="false" title="one sample per line, no names">
+                lines
+              </button>
+            </span>
+            <button type="button" id="center-toggle" aria-pressed="false" title="center each font">center</button>
           </span>
         </div>
         <div class="row">
@@ -110,9 +138,8 @@
       <div id="single-top">
         <div id="single-info" class="info"></div>
         <span class="group" id="single-size-buttons">
-          <button type="button" data-size="-4" title="smaller samples">a−</button>
-          <span class="dot">·</span>
-          <button type="button" data-size="4" title="larger samples">a+</button>
+          <button type="button" class="size-down" data-size="-4" title="smaller samples" aria-label="smaller samples">A</button>
+          <button type="button" class="size-up" data-size="4" title="larger samples" aria-label="larger samples">A</button>
         </span>
         <span class="sep">·</span>
         <input
