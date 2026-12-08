@@ -22,7 +22,6 @@
   const menuToggleEl = document.getElementById('menu-toggle');
 
   const searchInputEl = document.getElementById('search-input');
-  // The room each of the bar's layout steps frees (set up with the menu).
   let barGains = null;
 
   const BATCH = 24;
@@ -181,16 +180,12 @@
   );
   observer.observe(sentinelEl);
 
-  // Each dropdown shows its choice as plain text, with the select laid
-  // invisibly over it. In the bar, which has no labels, one left at its
-  // default (the first option) reads as what it sets, "sort" say, and dims.
   function syncDropdown(el, { remeasure = true } = {}) {
     const wrap = el.parentElement;
     const isDefault = el.selectedIndex === 0;
     wrap.classList.toggle('default', isDefault);
     wrap.querySelector('.value').textContent =
       isDefault && wrap.closest('#inline') ? wrap.dataset.name : el.selectedOptions[0].textContent;
-    // Widths in the bar changed, so let layoutBar measure afresh.
     if (remeasure && barGains) barGains.fill(null);
   }
 
@@ -237,8 +232,6 @@
     centerToggleEl.setAttribute('aria-pressed', String(on));
   });
 
-  // View: full cards with names, or just the samples, tiled side by side or
-  // one per line. One choice of three, so lines never waits on tiles.
   viewEl.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-view]');
     if (!btn) return;
@@ -250,7 +243,7 @@
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', String(on));
     }
-    // Samples without names are much shorter, so top the list back up now.
+    // Nameless samples are shorter, so top the list back up.
     fill();
   });
 
@@ -265,9 +258,7 @@
 
   menuToggleEl.addEventListener('click', () => setMenuOpen(menuEl.hidden));
 
-  // A press outside closes it. If that press lands on the page below the bar,
-  // its click only dismisses the menu: it doesn't also open a font or follow
-  // a link. Presses on the bar's other controls still work at once.
+  // A click that dismisses the menu shouldn't also open a font.
   const controlsEl = document.getElementById('controls');
   let swallowClick = false;
   document.addEventListener('pointerdown', (e) => {
@@ -287,18 +278,12 @@
     true
   );
 
-  // When the bar has room, the menu's controls sit in it instead (without
-  // their labels, in menu order), and the menu button only shows while
-  // something is folded away. As the bar narrows, it gives way a step at a
-  // time, least useful first: the controls fold into the menu from search up
-  // to sort, then the sample field shrinks to an I-bar that expands on use,
-  // and last the size buttons fold too.
+  // Menu controls sit in the bar while they fit.
   const filtersEl = document.getElementById('filters');
   const inlineEl = document.getElementById('inline');
   const sampleEl = document.getElementById('sample');
   const sampleToggleEl = document.getElementById('sample-toggle');
-  // Stepping back needs this much room to spare, so a control at the edge
-  // doesn't flicker in and out as the sample field nudges by a character.
+  // Hysteresis, so controls at the edge don't flicker.
   const SLACK = 24;
   const items = [...menuEl.querySelectorAll('.row')].map((row, index) => ({
     row,
@@ -311,7 +296,6 @@
     return parseFloat(getComputedStyle(el).columnGap) || 0;
   }
 
-  // Room left in the bar's flexible part: negative when it overflows.
   function freeSpace() {
     const kids = [...filtersEl.children].filter((el) => el.getClientRects().length);
     let used = gapOf(filtersEl) * (kids.length - 1);
@@ -319,7 +303,6 @@
     return filtersEl.clientWidth - used;
   }
 
-  // Moving a node drops its focus; put it back so typing isn't interrupted.
   function moveKeepingFocus(node, parent, before = null) {
     const focused = node.contains(document.activeElement) ? document.activeElement : null;
     parent.insertBefore(node, before);
@@ -334,21 +317,17 @@
       const next = items.find((it) => it.inline && it.index > item.index);
       moveKeepingFocus(item.control, inlineEl, next ? next.control : null);
     } else {
-      // Folding away the field being typed in opens the menu to keep it.
-      // (Only a text field: a focused button is just the last one clicked.)
+      // Keep a field being typed in visible.
       const active = document.activeElement;
       if (active && active.tagName === 'INPUT' && item.control.contains(active)) setMenuOpen(true);
       moveKeepingFocus(item.control, item.row);
     }
-    // (This step's measured gain already counts the new text.)
     for (const el of item.control.querySelectorAll('select')) syncDropdown(el, { remeasure: false });
     const allInline = items.every((it) => it.inline);
     menuToggleEl.hidden = allInline;
     if (allInline) setMenuOpen(false);
   }
 
-  // Compact sample: an underlined I-bar that opens into the field when
-  // clicked, and stays open while focused or holding text.
   let sampleCompact = false;
   let sampleFocused = false;
 
@@ -361,7 +340,7 @@
 
   function setSampleCompact(on) {
     sampleCompact = on;
-    // Change size at once, not animated, so it can be measured right away.
+    // Skip the transition so layoutBar can measure.
     sampleEl.classList.add('instant');
     syncSample();
     void sampleEl.offsetWidth;
@@ -384,14 +363,13 @@
     syncSample();
   });
 
-  // The steps, in the order the bar gives way.
+  // In the order the bar gives way.
   const byId = (id) => items.find((it) => it.control.id === id);
   const steps = [
     ...['search-input', 'layout', 'source', 'cat', 'sort'].map(byId),
     'compact',
     byId('size-buttons'),
   ].map((target) => (on) => (target === 'compact' ? setSampleCompact(on) : setInline(target, !on)));
-  // How much room each step last freed (null: unknown, so try it).
   barGains = steps.map(() => null);
   let level = 0;
 
@@ -407,7 +385,6 @@
     while (level > 0) {
       const free = freeSpace();
       const gain = barGains[level - 1];
-      // Skip the trial when the room it last freed says it can't come back.
       if (free < SLACK || (gain != null && free - gain < SLACK)) break;
       level--;
       steps[level](false);
@@ -420,8 +397,6 @@
 
   for (const item of items) setInline(item, true);
 
-  // Re-fit when the bar resizes, the sample text grows or shrinks, or a
-  // control changes width (a new dropdown choice); once per frame at most.
   let layoutQueued = false;
   const barObserver = new ResizeObserver(() => {
     if (layoutQueued) return;
