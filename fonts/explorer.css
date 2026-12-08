@@ -38,7 +38,8 @@ body {
   width: 14ch;
 }
 /* The bar: the menu button, then sample text, with the font count on the
-   right. Everything else is in the menu. */
+   right. The menu's controls sit inline before the count while they fit;
+   whatever doesn't fit folds back into the menu (see layoutBar). */
 #bar {
   display: flex;
   align-items: baseline;
@@ -61,8 +62,18 @@ body {
 #filters::-webkit-scrollbar {
   display: none;
 }
-#count {
-  margin-left: auto;
+#sample {
+  margin-right: auto;
+}
+#inline {
+  display: flex;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  align-items: baseline;
+  gap: 16px;
+}
+#inline:empty {
+  display: none;
 }
 #controls .group {
   display: inline-flex;
@@ -124,7 +135,12 @@ body {
   padding: 5px 0;
   white-space: nowrap;
 }
-#menu .row + .row {
+#menu .row[hidden] {
+  display: none;
+}
+/* A divider above each shown row but the first (rows whose control is
+   inline in the bar are hidden, and those are always the leading ones). */
+#menu .row:not([hidden]) ~ .row {
   border-top: 1px solid rgba(128, 128, 128, 0.15);
 }
 #menu .label {

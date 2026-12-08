@@ -23,6 +23,8 @@
   const oneLineToggleEl = document.getElementById('one-line-toggle');
 
   const searchInputEl = document.getElementById('search-input');
+  // The menu's controls and where each sits (set up with the menu, below).
+  let barItems = null;
 
   const BATCH = 24;
   const state = { cat: 'all', source: 'all', sort: 'random', text: '', query: [] };
@@ -185,6 +187,9 @@
   function fitSelect(el) {
     const n = el.selectedOptions[0].textContent.length;
     el.style.width = `calc(${n} * (1ch + 0.05em) + 1.1em)`;
+    // Its width in the bar changed, so let layoutBar measure it afresh.
+    const item = barItems && barItems.find((it) => it.control.contains(el));
+    if (item) item.width = null;
   }
 
   meta.categories.forEach((label, i) => {
@@ -257,6 +262,96 @@
     if (menuEl.hidden || menuEl.contains(e.target) || menuToggleEl.contains(e.target)) return;
     setMenuOpen(false);
   });
+
+  // When the bar has room, the menu's controls sit in it instead (without
+  // their labels), in menu order; as it narrows, they fold back into the
+  // menu from the last one up, and the menu button only shows while
+  // something is folded. The first `shown` items are inline.
+  const filtersEl = document.getElementById('filters');
+  const inlineEl = document.getElementById('inline');
+  const sampleEl = document.getElementById('sample');
+  // Unfolding needs this much room to spare, so a control at the edge doesn't
+  // flicker in and out as the sample field nudges by a character.
+  const SLACK = 24;
+  barItems = [...menuEl.querySelectorAll('.row')].map((row) => ({
+    row,
+    control: row.lastElementChild,
+    width: null, // its width inline, measured whenever it's there
+  }));
+  let shown = 0;
+
+  function gapOf(el) {
+    return parseFloat(getComputedStyle(el).columnGap) || 0;
+  }
+
+  // Room left in the bar's flexible part: negative when it overflows.
+  function freeSpace() {
+    const kids = [...filtersEl.children].filter((el) => el.getClientRects().length);
+    let used = gapOf(filtersEl) * (kids.length - 1);
+    for (const el of kids) used += el.getBoundingClientRect().width;
+    return filtersEl.clientWidth - used;
+  }
+
+  // Moving a node drops its focus; put it back so typing isn't interrupted.
+  function moveKeepingFocus(node, parent) {
+    const focused = node.contains(document.activeElement) ? document.activeElement : null;
+    parent.appendChild(node);
+    if (focused) focused.focus({ preventScroll: true });
+  }
+
+  function setShown(n) {
+    while (shown < n) {
+      const item = barItems[shown++];
+      moveKeepingFocus(item.control, inlineEl);
+      item.row.hidden = true;
+      item.width = item.control.getBoundingClientRect().width;
+    }
+    while (shown > n) {
+      const item = barItems[--shown];
+      item.row.hidden = false;
+      // Folding away the field being typed in opens the menu to keep it.
+      if (item.control.contains(document.activeElement)) setMenuOpen(true);
+      moveKeepingFocus(item.control, item.row);
+    }
+    const allShown = shown === barItems.length;
+    menuToggleEl.hidden = allShown;
+    if (allShown) setMenuOpen(false);
+  }
+
+  function layoutBar() {
+    while (shown > 0 && freeSpace() < 0) setShown(shown - 1);
+    while (shown < barItems.length) {
+      const next = barItems[shown];
+      // Skip the trial move when the last known width says it can't fit.
+      if (next.width != null) {
+        let room = freeSpace() - next.width - (shown ? gapOf(inlineEl) : gapOf(filtersEl));
+        if (shown === barItems.length - 1) {
+          room += menuToggleEl.getBoundingClientRect().width + gapOf(menuToggleEl.parentElement);
+        }
+        if (room < SLACK) break;
+      }
+      setShown(shown + 1);
+      if (freeSpace() < SLACK) {
+        setShown(shown - 1);
+        break;
+      }
+    }
+  }
+
+  // Re-fit when the bar resizes, the sample text grows or shrinks, or a
+  // control changes width (a new dropdown choice); once per frame at most.
+  let layoutQueued = false;
+  const barObserver = new ResizeObserver(() => {
+    if (layoutQueued) return;
+    layoutQueued = true;
+    requestAnimationFrame(() => {
+      layoutQueued = false;
+      layoutBar();
+    });
+  });
+  barObserver.observe(filtersEl);
+  barObserver.observe(sampleEl);
+  for (const item of barItems) barObserver.observe(item.control);
 
   // Single font view: a fixed overlay over the untouched list, so closing it
   // lands back exactly where the user was.
@@ -381,6 +476,7 @@
   fitSelect(sourceSelectEl);
 
   reset();
+  layoutBar();
 
   // ?font=Name opens that font's single view; ?text= sets the sample text.
   const linkedText = params.get('text');
