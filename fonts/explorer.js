@@ -424,9 +424,19 @@
 
   function retileSingle() {
     const text = sampleFor(singleFont);
-    const reps = Math.max(1, Math.ceil(5000 / (text.length + 1)));
+    let reps = Math.max(1, Math.ceil(5000 / (text.length + 1)));
     singleTilesEl.textContent = new Array(reps).fill(text).join(' ');
+    if (singleEl.hidden) return;
+    // Small sizes and big windows need more, so double until it overflows.
+    while (singleTilesEl.scrollHeight <= singleTilesEl.clientHeight && reps * (text.length + 1) < 1e6) {
+      reps *= 2;
+      singleTilesEl.textContent = new Array(reps).fill(text).join(' ');
+    }
   }
+
+  new ResizeObserver(() => {
+    if (!singleEl.hidden) retileSingle();
+  }).observe(singleTilesEl);
 
   function openSingle(font) {
     singleFont = font;
@@ -439,12 +449,15 @@
     singleTilesEl.style.fontSize = sample ? getComputedStyle(sample).fontSize : '';
     singleInputEl.value = inputEl.value;
     singleInputEl.style.setProperty('--chars', String(singleInputEl.value.length));
+    singleEl.hidden = false;
     retileSingle();
     singleTilesEl.scrollTop = 0;
-    singleEl.hidden = false;
     document.body.style.overflow = 'hidden';
     setMenuOpen(false);
-    Common.loadGoogleFont(font);
+    // The real font can set tighter than the fallback, so retile once it loads.
+    Common.loadGoogleFont(font).then(() => {
+      if (singleFont === font && !singleEl.hidden) retileSingle();
+    });
   }
 
   function closeSingle() {
@@ -494,7 +507,10 @@
     const cur = sample ? parseFloat(getComputedStyle(sample).fontSize) : 34;
     const next = Math.min(240, Math.max(10, cur + delta));
     listEl.style.setProperty('--sample-size', `${next}px`);
-    if (!singleEl.hidden) singleTilesEl.style.fontSize = `${next}px`;
+    if (!singleEl.hidden) {
+      singleTilesEl.style.fontSize = `${next}px`;
+      retileSingle();
+    }
   }
 
   document.getElementById('single-size-buttons').addEventListener('click', (e) => {
