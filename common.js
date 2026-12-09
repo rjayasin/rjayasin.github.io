@@ -496,19 +496,27 @@ window.Common = window.Common || {};
   // loads /fonts.js, cycles on tap with a 500ms cooldown, registers a 'g'
   // shortcut for the Google Fonts specimen of the current font, and logs
   // each new font for debugging. The page supplies an onChange callback to
-  // run its render/rebuild step.
-  function initFontCycle({ onChange }) {
+  // run its render/rebuild step. With `picker`, that hint-bar button (and the
+  // "f" key) opens a box to type any font in /fonts by name.
+  function initFontCycle({ onChange, picker }) {
     const cool = makeCooldown(500);
     let current = null;
+    let seq = 0;
+    // The latest request wins, so a slow load can't override a newer pick.
+    async function set(font) {
+      const mine = ++seq;
+      await loadGoogleFont(font);
+      if (mine !== seq) return;
+      current = font;
+      console.log('font:', font);
+      if (picker) picker.refresh();
+      onChange && onChange(font);
+    }
     async function cycle() {
       if (!window.googleFonts) return;
-      cool(async () => {
+      cool(() => {
         const font = pickRandomGoogleFont();
-        if (!font) return;
-        await loadGoogleFont(font);
-        current = font;
-        console.log('font:', font);
-        onChange && onChange(font);
+        if (font) set(font);
       });
     }
     document.addEventListener('keydown', (e) => {
@@ -520,7 +528,102 @@ window.Common = window.Common || {};
     });
     onTap(cycle);
     Promise.all([loadScript('/fonts.js'), loadScript('/typefree-fonts.js')]).then(cycle);
-    return { cycle, getCurrent: () => current };
+    if (picker) picker = initFontPicker({ ...picker, getCurrent: () => current, set });
+    return { cycle, set, getCurrent: () => current };
+  }
+
+  function allFontNames() {
+    return (window.googleFonts || [])
+      .concat(Object.keys(window.typefreeFonts || {}))
+      .sort((a, b) => a.localeCompare(b));
+  }
+
+  // Exact name first (case ignored), then the first that starts with, then contains, the text.
+  function matchFont(text, names) {
+    const q = text.trim().toLowerCase();
+    if (!q) return null;
+    const lower = names.map((n) => n.toLowerCase());
+    let i = lower.indexOf(q);
+    if (i < 0) i = lower.findIndex((n) => n.startsWith(q));
+    if (i < 0) i = lower.findIndex((n) => n.includes(q));
+    return i < 0 ? null : names[i];
+  }
+
+  // Swaps the label for an input suggesting every font; an exact name
+  // previews as you type, Enter (or leaving) keeps the best match, Escape
+  // goes back to the font from before.
+  function initFontPicker({ buttonEl, labelEl, getCurrent, set, onEditStart, onEditEnd }) {
+    let label = labelEl;
+    const refresh = () => {
+      if (label.parentNode) label.textContent = getCurrent() || '';
+    };
+    function start() {
+      if (buttonEl.querySelector('input')) return;
+      const names = allFontNames();
+      let list = document.getElementById('font-names');
+      if (!list) {
+        list = document.createElement('datalist');
+        list.id = 'font-names';
+        document.body.append(list);
+      }
+      if (list.options.length !== names.length) {
+        list.replaceChildren(...names.map((n) => new Option(n)));
+      }
+      const before = getCurrent();
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'hint-input';
+      input.setAttribute('list', 'font-names');
+      input.placeholder = 'font name';
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      input.size = 18;
+      label.replaceWith(input);
+      input.focus();
+      onEditStart && onEditStart();
+      let done = false;
+      const finish = (keep) => {
+        if (done) return;
+        done = true;
+        const pick = keep ? matchFont(input.value, names) : before;
+        if (pick && pick !== getCurrent()) set(pick);
+        const span = document.createElement('span');
+        span.id = label.id;
+        input.replaceWith(span);
+        label = span;
+        refresh();
+        onEditEnd && onEditEnd();
+      };
+      input.addEventListener('input', () => {
+        const exact = names.find((n) => n.toLowerCase() === input.value.trim().toLowerCase());
+        if (exact && exact !== getCurrent()) set(exact);
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          finish(true);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          finish(false);
+        }
+      });
+      input.addEventListener('blur', () => finish(true));
+      input.addEventListener('click', (e) => e.stopPropagation());
+    }
+    buttonEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      start();
+    });
+    document.addEventListener('keydown', (e) => {
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if ((e.key === 'f' || e.key === 'F') && !e.repeat && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        start();
+      }
+    });
+    refresh();
+    return { refresh };
   }
 
   // --- "Sign in with GitHub" (shared by the commits and snake pages) ---
