@@ -30,6 +30,8 @@
   let ordered = [];
   let filtered = [];
   let rendered = 0;
+  // Index into filtered of the card highlighted by j/k, or -1.
+  let current = -1;
 
   function catOf(font) {
     const m = meta.fonts[font] || typefree[font];
@@ -168,6 +170,7 @@
     buildFiltered();
     listEl.textContent = '';
     rendered = 0;
+    current = -1;
     window.scrollTo(0, 0);
     fill();
   }
@@ -427,6 +430,8 @@
 
   function openSingle(font) {
     singleFont = font;
+    const i = filtered.indexOf(font);
+    if (i >= 0) highlight(i);
     fillInfo(singleInfoEl, font);
     singleTilesEl.style.fontFamily = familyFor(font);
     // Match the list's current sample size.
@@ -445,6 +450,7 @@
   function closeSingle() {
     singleEl.hidden = true;
     document.body.style.overflow = '';
+    scrollToCurrent();
   }
 
   singleCloseEl.addEventListener('click', closeSingle);
@@ -496,6 +502,43 @@
     if (btn) bumpSampleSize(Number(btn.dataset.size));
   });
 
+  function highlight(i) {
+    listEl.children[current]?.classList.remove('current');
+    current = i;
+    while (rendered <= i) appendBatch();
+    listEl.children[i].classList.add('current');
+    if (singleEl.hidden) scrollToCurrent();
+  }
+
+  function scrollToCurrent() {
+    const card = listEl.children[current];
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    const top = controlsEl.getBoundingClientRect().bottom + 8;
+    if (rect.top < top) window.scrollBy(0, rect.top - top);
+    else if (rect.bottom > window.innerHeight - 8) window.scrollBy(0, rect.bottom - window.innerHeight + 8);
+  }
+
+  function isOnScreen(card) {
+    const rect = card.getBoundingClientRect();
+    return rect.bottom > controlsEl.getBoundingClientRect().bottom && rect.top < window.innerHeight;
+  }
+
+  // j/k step through the list, or swap the single view's font. If the
+  // highlight was scrolled away, the list starts from the first card on screen.
+  function step(delta) {
+    if (!filtered.length) return;
+    let i = current;
+    if (singleEl.hidden && (i < 0 || !isOnScreen(listEl.children[i]))) {
+      i = [...listEl.children].findIndex(isOnScreen);
+      if (i < 0) i = 0;
+    } else {
+      i = Math.min(filtered.length - 1, Math.max(0, i + delta));
+    }
+    if (singleEl.hidden) highlight(i);
+    else openSingle(filtered[i]);
+  }
+
   document.addEventListener('keydown', (e) => {
     const t = e.target;
     // In an input, Escape/Enter just unfocus it; a second Escape (below)
@@ -522,6 +565,14 @@
       bumpSampleSize(4);
     } else if (e.key === '-' || e.key === '_') {
       bumpSampleSize(-4);
+    } else if (e.key === 'j' || e.key === 'k') {
+      e.preventDefault();
+      step(e.key === 'j' ? 1 : -1);
+    } else if (e.key === 'Enter' && singleEl.hidden && current >= 0) {
+      // Beat a clicked (so focused) button, which Enter would otherwise press.
+      e.preventDefault();
+      t.blur?.();
+      openSingle(filtered[current]);
     }
   });
 
