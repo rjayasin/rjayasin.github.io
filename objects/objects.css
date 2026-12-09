@@ -1,15 +1,15 @@
 /* On top of /projects/projects.css. */
-.empty {
-  margin-top: 26px;
-  padding-top: 22px;
-  border-top: 1px solid var(--rule);
-  color: var(--muted);
-}
 .photos {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
   margin: 14px 0;
+}
+.photos.one {
+  grid-template-columns: 1fr;
+}
+.photos figure {
+  margin: 0;
 }
 .photos a {
   display: block;
@@ -18,13 +18,109 @@
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1;
-  object-fit: cover;
   border: 1px solid var(--rule);
   border-radius: 6px;
 }
+.photos figcaption {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+}
+a.shot,
+.photos a {
+  cursor: zoom-in;
+}
+html:has(.lightbox[open]) {
+  overflow: hidden;
+}
+.lightbox {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: zoom-out;
+}
+.lightbox[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: lightbox-in 0.2s ease;
+}
+.lightbox::backdrop {
+  background: rgba(0, 0, 0, 0.92);
+  animation: lightbox-in 0.2s ease;
+}
+@keyframes lightbox-in {
+  from {
+    opacity: 0;
+  }
+}
+.lightbox figure {
+  margin: 0;
+  text-align: center;
+}
+.lightbox img {
+  display: block;
+  max-width: calc(100vw - 120px);
+  max-height: calc(100dvh - 80px);
+  width: auto;
+  height: auto;
+  border-radius: 4px;
+}
+.lightbox figcaption {
+  margin-top: 10px;
+  color: #aaa;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 13px;
+}
+.lightbox button {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 16px 18px;
+  border: none;
+  background: none;
+  color: #bbb;
+  font:
+    40px/1 Arial,
+    Helvetica,
+    sans-serif;
+  cursor: pointer;
+}
+.lightbox button:hover {
+  color: #fff;
+}
+.lightbox button[hidden] {
+  display: none;
+}
+.lb-prev {
+  left: 4px;
+}
+.lb-next {
+  right: 4px;
+}
+@media (max-width: 640px) {
+  .lightbox img {
+    max-width: calc(100vw - 24px);
+  }
+  .lightbox button {
+    top: auto;
+    bottom: 8px;
+    transform: none;
+  }
+}
 @media (max-width: 480px) {
   .photos {
-    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .photos figcaption {
+    font-size: 12px;
   }
 }
