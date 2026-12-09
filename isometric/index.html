@@ -99,27 +99,29 @@
     <div id="iso"></div>
     <div id="hint">
       <span id="hint-inner"
-        ><span style="white-space: nowrap"><span class="hint-btn" id="hb-help">h help</span></span>
+        ><span style="white-space: nowrap"
+          ><span class="hint-btn" id="hb-help"><b>h</b> help</span></span
+        >
         &nbsp;·&nbsp;
         <span style="white-space: nowrap"
           ><span class="hint-btn" id="hb-pin"
-            >p <span class="hb-pin-label">pin bar</span></span
+            ><b>p</b> <span class="hb-pin-label">pin bar</span></span
           ></span
         >
         &nbsp;·&nbsp;
         <span style="white-space: nowrap"
-          ><span class="hint-btn" id="hb-fi">+</span>/<span class="hint-btn" id="hb-fd">−</span>
-          font size</span
+          ><span class="hint-btn" id="hb-fi"><b>+</b></span
+          >/<span class="hint-btn" id="hb-fd"><b>−</b></span> font size</span
         >
         &nbsp;·&nbsp;
         <span style="white-space: nowrap"
-          ><span class="hint-btn" id="hb-dd">←</span>/<span class="hint-btn" id="hb-di">→</span>
-          angle</span
+          ><span class="hint-btn" id="hb-dd"><b>←</b></span
+          >/<span class="hint-btn" id="hb-di"><b>→</b></span> angle</span
         >
         &nbsp;·&nbsp;
         <span style="white-space: nowrap"
-          ><span class="hint-btn" id="hb-au">↑</span>/<span class="hint-btn" id="hb-ad">↓</span>
-          depth</span
+          ><span class="hint-btn" id="hb-au"><b>↑</b></span
+          >/<span class="hint-btn" id="hb-ad"><b>↓</b></span> depth</span
         >
         &nbsp;·&nbsp;
         <span style="white-space: nowrap"
@@ -127,17 +129,21 @@
         >
         &nbsp;·&nbsp;
         <span style="white-space: nowrap"
-          ><span class="hint-btn" id="hb-goog">g google fonts</span></span
+          ><span class="hint-btn" id="hb-pick"><b>f</b>ont <span id="hb-pick-label"></span></span
+        ></span>
+        &nbsp;·&nbsp;
+        <span style="white-space: nowrap"
+          ><span class="hint-btn" id="hb-goog"><b>g</b> google fonts</span></span
         >
         &nbsp;·&nbsp;
         <span style="white-space: nowrap"
           ><span class="hint-btn" id="hb-dark"
-            >1 <span class="hb-dark-label">dark</span></span
+            ><b>1</b> <span class="hb-dark-label">dark</span></span
           ></span
         >
         &nbsp;·&nbsp;
         <span style="white-space: nowrap"
-          ><span class="hint-btn" id="hb-sitemap">s sitemap</span></span
+          ><span class="hint-btn" id="hb-sitemap"><b>s</b> sitemap</span></span
         >
         &nbsp;·&nbsp;
         <span style="white-space: nowrap"
@@ -158,23 +164,25 @@
           <dd>left / right to turn, up / down for depth</dd>
           <dt>click</dt>
           <dd>random font</dd>
-          <dt>+ / −</dt>
+          <dt><b>f</b>ont</dt>
+          <dd>type a font's name to load it</dd>
+          <dt><b>+</b> / <b>−</b></dt>
           <dd>font size</dd>
-          <dt>← / →</dt>
+          <dt><b>←</b> / <b>→</b></dt>
           <dd>turn the extrusion</dd>
-          <dt>↑ / ↓</dt>
+          <dt><b>↑</b> / <b>↓</b></dt>
           <dd>more / less depth</dd>
           <dt>text</dt>
           <dd>change the word in the bar</dd>
-          <dt>g</dt>
+          <dt><b>g</b></dt>
           <dd>open the font's page</dd>
-          <dt>1</dt>
+          <dt><b>1</b></dt>
           <dd>dark / light</dd>
-          <dt>s</dt>
+          <dt><b>s</b></dt>
           <dd>sitemap</dd>
-          <dt>p</dt>
+          <dt><b>p</b></dt>
           <dd>keep the bar on screen</dd>
-          <dt>h</dt>
+          <dt><b>h</b></dt>
           <dd>show this again</dd>
         </dl>
         <button type="button" data-close>got it</button>
@@ -788,6 +796,12 @@
           currentFont = font;
           isoEl.style.fontFamily = `'${font}', serif`;
           render();
+        },
+        picker: {
+          buttonEl: document.getElementById('hb-pick'),
+          labelEl: document.getElementById('hb-pick-label'),
+          onEditStart: () => setHintLocked(true),
+          onEditEnd: () => setHintLocked(false),
         },
       });
 
