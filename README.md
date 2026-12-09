@@ -63,3 +63,4 @@
 - [`github`](https://github.com/rjayasin/rjayasin.github.io)
 - [`sitemap`](https://rjayasin.github.io/sitemap/)
 - [`projects`](https://rjayasin.github.io/projects/)
+- [`objects`](https://rjayasin.github.io/objects/)
