@@ -51,3 +51,68 @@ body.hide-cursor * {
 #hint a.hint-btn {
   color: inherit;
 }
+.help-modal {
+  margin: auto;
+  padding: 0;
+  max-width: min(420px, calc(100vw - 32px));
+  border: 1px solid #e3e3e3;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #222;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+  font-family:
+    ui-monospace,
+    SFMono-Regular,
+    SF Mono,
+    Menlo,
+    Consolas,
+    Liberation Mono,
+    monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  cursor: default;
+}
+.help-modal::backdrop {
+  background: rgba(0, 0, 0, 0.2);
+}
+body.dark .help-modal {
+  border-color: #2e2e2e;
+  background: #181818;
+  color: #ddd;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+body.dark .help-modal::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+.help-modal-inner {
+  padding: 20px 22px 18px;
+}
+.help-modal h2 {
+  font-size: 13px;
+  font-weight: normal;
+  margin-bottom: 6px;
+}
+.help-modal p {
+  color: #888;
+  margin-bottom: 14px;
+}
+.help-modal dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+}
+.help-modal dt {
+  color: #888;
+  white-space: nowrap;
+}
+.help-modal button {
+  display: block;
+  margin: 18px 0 0 auto;
+  padding: 5px 12px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

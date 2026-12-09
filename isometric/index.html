@@ -99,7 +99,15 @@
     <div id="iso"></div>
     <div id="hint">
       <span id="hint-inner"
-        ><span style="white-space: nowrap"
+        ><span style="white-space: nowrap"><span class="hint-btn" id="hb-help">h help</span></span>
+        &nbsp;·&nbsp;
+        <span style="white-space: nowrap"
+          ><span class="hint-btn" id="hb-pin"
+            >p <span class="hb-pin-label">pin bar</span></span
+          ></span
+        >
+        &nbsp;·&nbsp;
+        <span style="white-space: nowrap"
           ><span class="hint-btn" id="hb-fi">+</span>/<span class="hint-btn" id="hb-fd">−</span>
           font size</span
         >
@@ -138,6 +146,40 @@
       >
     </div>
     <div id="hint-zone"></div>
+    <dialog class="help-modal" id="help" aria-labelledby="help-title">
+      <div class="help-modal-inner">
+        <h2 id="help-title">isometric</h2>
+        <p>
+          A word extruded into 3D. Use the keys below, or tap the same controls in the bar at the
+          bottom of the screen.
+        </p>
+        <dl>
+          <dt>drag</dt>
+          <dd>left / right to turn, up / down for depth</dd>
+          <dt>click</dt>
+          <dd>random font</dd>
+          <dt>+ / −</dt>
+          <dd>font size</dd>
+          <dt>← / →</dt>
+          <dd>turn the extrusion</dd>
+          <dt>↑ / ↓</dt>
+          <dd>more / less depth</dd>
+          <dt>text</dt>
+          <dd>change the word in the bar</dd>
+          <dt>g</dt>
+          <dd>open the font's page</dd>
+          <dt>1</dt>
+          <dd>dark / light</dd>
+          <dt>s</dt>
+          <dd>sitemap</dd>
+          <dt>p</dt>
+          <dd>keep the bar on screen</dd>
+          <dt>h</dt>
+          <dd>show this again</dd>
+        </dl>
+        <button type="button" data-close>got it</button>
+      </div>
+    </dialog>
     <script>
       Common.paintFaviconR();
       Common.initDarkMode();
@@ -775,6 +817,11 @@
       const { show: showHint, setLocked: setHintLocked } = Common.initHintBar({
         hintEl: document.getElementById('hint'),
         hintZoneEl: document.getElementById('hint-zone'),
+        pinEl: document.getElementById('hb-pin'),
+      });
+      Common.initHelpModal({
+        dialogEl: document.getElementById('help'),
+        buttonEl: document.getElementById('hb-help'),
       });
 
       document.getElementById('hb-fi').addEventListener('click', () => {
@@ -861,7 +908,7 @@
       const DRAG_THRESHOLD_PX = 8;
 
       function dragTargetBlocked(t) {
-        return t && t.closest && t.closest('#hint, #hint-zone, input, a, button');
+        return t && t.closest && t.closest('#hint, #hint-zone, #help, input, a, button');
       }
 
       // A drag adjusts two things independently, relative to where it started:
