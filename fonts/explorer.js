@@ -419,19 +419,36 @@
   const singleInfoEl = document.getElementById('single-info');
   const singleInputEl = document.getElementById('single-input');
   const singleTilesEl = document.getElementById('single-tiles');
+  const singleTextEl = document.getElementById('single-text');
   const singleCloseEl = document.getElementById('single-close');
   let singleFont = null;
 
   function retileSingle() {
     const text = sampleFor(singleFont);
     let reps = Math.max(1, Math.ceil(5000 / (text.length + 1)));
-    singleTilesEl.textContent = new Array(reps).fill(text).join(' ');
+    singleTextEl.textContent = new Array(reps).fill(text).join(' ');
     if (singleEl.hidden) return;
     // Small sizes and big windows need more, so double until it overflows.
     while (singleTilesEl.scrollHeight <= singleTilesEl.clientHeight && reps * (text.length + 1) < 1e6) {
       reps *= 2;
-      singleTilesEl.textContent = new Array(reps).fill(text).join(' ');
+      singleTextEl.textContent = new Array(reps).fill(text).join(' ');
     }
+    centerSingle();
+  }
+
+  // Shift the left-aligned lines so the ragged right edge's slack is split
+  // evenly between both sides; a transform keeps the wrapping unchanged.
+  function centerSingle() {
+    const range = document.createRange();
+    range.selectNodeContents(singleTextEl);
+    let left = Infinity;
+    let right = -Infinity;
+    for (const r of range.getClientRects()) {
+      left = Math.min(left, r.left);
+      right = Math.max(right, r.right);
+    }
+    const slack = singleTextEl.clientWidth - (right - left);
+    singleTextEl.style.transform = slack > 0 ? `translateX(${slack / 2}px)` : '';
   }
 
   new ResizeObserver(() => {
