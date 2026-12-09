@@ -13,27 +13,90 @@
   <body>
     <header>
       <h1><a href="/">Ruvan</a><span class="sep"> / </span>objects</h1>
+      <p class="tagline">Objects I've designed and 3D printed</p>
     </header>
 
-    <p class="empty">Nothing here yet.</p>
+    <!-- Each object is an <article>, newest first, with its photos in /objects/<id>/: one wide
+         shot, then captioned .photos at full frame (a pair of portraits, or .one for a single
+         landscape). Each also has its own page, /objects/<id>/index.html; keep the two copies of
+         its <article> in step. -->
+    <article class="project" id="album-art-visualizer">
+      <h2 class="sans"><a href="/objects/album-art-visualizer/">Album Art Visualizer</a></h2>
+      <p class="tagline">A small square screen that shows the album art of what's playing</p>
+      <p class="tags">
+        <span>ESP32</span><span>3D printed</span
+        ><span><time datetime="2026-09">September 2026</time></span>
+      </p>
+      <a class="shot" href="/objects/album-art-visualizer/front.jpg">
+        <img
+          src="/objects/album-art-visualizer/front.jpg"
+          width="2400"
+          height="1800"
+          alt="The screen in its stand on a shelf, showing the cover of Sessa's Estrela Acesa"
+        />
+      </a>
+      <div class="photos one">
+        <figure>
+          <a href="/objects/album-art-visualizer/back.jpg">
+            <img
+              src="/objects/album-art-visualizer/back.jpg"
+              width="2400"
+              height="1800"
+              loading="lazy"
+              alt="The black printed stand, with a small rectangular cutout"
+            />
+          </a>
+          <figcaption>The printed stand</figcaption>
+        </figure>
+      </div>
+      <p>
+        An ESP32 with a small square screen. It pulls what's playing from Spotify and Sonos and
+        shows the album cover. I designed and 3D printed its stand.
+      </p>
+    </article>
 
-    <!-- Each object is an <article>; photos live in /objects/<id>/. Delete .empty above once one exists.
-
-    <article class="project" id="example">
-      <h2 class="sans">Example</h2>
-      <p class="tagline">One line on what it is</p>
-      <p class="tags"><span>Walnut</span><span>Brass</span><span>2026</span></p>
-      <a class="shot" href="/objects/example/main.jpg">
-        <img src="/objects/example/main.jpg" width="1600" height="1200" alt="" />
+    <article class="project" id="four-legged-vase">
+      <h2 class="sans"><a href="/objects/four-legged-vase/">4 Legged Vase</a></h2>
+      <p class="tagline">For propagating: each tube holds water and a cutting while it roots.</p>
+      <p class="tags">
+        <span>3D printed</span><span>Wood PLA</span
+        ><span><time datetime="2026-02">February 2026</time></span>
+      </p>
+      <a class="shot" href="/objects/four-legged-vase/window.jpg">
+        <img
+          src="/objects/four-legged-vase/window.jpg"
+          width="2400"
+          height="1600"
+          alt="The vase in low evening sun by a window, pothos cuttings in its openings"
+        />
       </a>
       <div class="photos">
-        <a href="/objects/example/detail.jpg">
-          <img src="/objects/example/detail.jpg" width="1200" height="1200" loading="lazy" alt="" />
-        </a>
+        <figure>
+          <a href="/objects/four-legged-vase/planted.jpg">
+            <img
+              src="/objects/four-legged-vase/planted.jpg"
+              width="1500"
+              height="2000"
+              loading="lazy"
+              alt="The vase on a table from the front, with pothos cuttings in each opening"
+            />
+          </a>
+          <figcaption>Planted with pothos cuttings</figcaption>
+        </figure>
+        <figure>
+          <a href="/objects/four-legged-vase/bare.jpg">
+            <img
+              src="/objects/four-legged-vase/bare.jpg"
+              width="1500"
+              height="2000"
+              loading="lazy"
+              alt="The empty vase on a cutting mat, showing four tubes crossing at the center"
+            />
+          </a>
+          <figcaption>Empty, where the four tubes cross</figcaption>
+        </figure>
       </div>
-      <p>How and why it was made.</p>
     </article>
-    -->
 
     <script src="/objects/objects.js"></script>
   </body>
