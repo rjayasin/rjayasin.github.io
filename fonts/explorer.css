@@ -60,8 +60,8 @@ body {
 #filters::-webkit-scrollbar {
   display: none;
 }
-#sample {
-  margin-right: auto;
+#count {
+  margin-left: auto;
 }
 #inline {
   display: flex;
