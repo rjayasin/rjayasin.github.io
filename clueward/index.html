@@ -219,7 +219,7 @@
       #finished[hidden] {
         display: none;
       }
-      /* Full / mini switch, drawn like the theme switch below. */
+      /* Mini / full switch, drawn like the theme switch below. */
       #mode {
         position: relative;
         display: flex;
@@ -241,7 +241,7 @@
         background: var(--gold);
         transition: transform 0.2s ease;
       }
-      body.mini #mode::before {
+      body:not(.mini) #mode::before {
         transform: translateX(44px);
       }
       #mode span {
@@ -260,8 +260,8 @@
           top: 1px;
         }
       }
-      body:not(.mini) #mode span:first-child,
-      body.mini #mode span:last-child {
+      body.mini #mode span:first-child,
+      body:not(.mini) #mode span:last-child {
         color: #000;
       }
       #controls {
@@ -1058,7 +1058,7 @@
     <script src="/common.js"></script>
     <script src="matcher.js"></script>
   </head>
-  <body class="dark">
+  <body class="dark mini">
     <div id="layout">
       <aside id="side">
         <div id="brand">
@@ -1071,7 +1071,7 @@
           <div id="controls">
             <div class="group">
               <button id="mode" type="button" role="switch" aria-checked="false" aria-label="mini">
-                <span aria-hidden="true">full</span><span aria-hidden="true">mini</span>
+                <span aria-hidden="true">mini</span><span aria-hidden="true">full</span>
               </button>
               <div id="nav">
                 <button
@@ -1587,12 +1587,12 @@
         select(sel, true);
       }
 
-      // The page plays today's puzzle, puzzle n at ?p=n, today's mini at
-      // ?mini, or mini n at ?mini=n, resuming any of them if it's the one
-      // saved. Minis are already shuffled, so daily mini #n plays mini n - 1.
+      // The page plays today's mini (also at ?mini), mini n at ?mini=n,
+      // today's full puzzle at ?full, or puzzle n at ?p=n, resuming any of
+      // them if it's the one saved. Minis are already shuffled, so daily mini #n plays mini n - 1.
       async function start() {
         const q = new URLSearchParams(location.search);
-        const mini = q.has('mini');
+        const mini = !q.has('full') && !q.has('p');
         const p = mini ? q.get('mini') : q.get('p');
         const id = p ? Number(p) : NaN;
         const [curKey, dailyKey] = mini ? ['miniCur', 'miniDaily'] : ['cur', 'daily'];
@@ -1926,10 +1926,10 @@
         const stars = sts.filter((s) => s.exact).length;
         const q = game.mini
           ? game.day
-            ? '?mini'
+            ? ''
             : `?mini=${game.id}`
           : game.day
-            ? ''
+            ? '?full'
             : `?p=${game.id}`;
         const name = game.mini ? 'Clueward Mini' : 'Clueward';
         return [
@@ -2063,13 +2063,13 @@
       });
       $('today').addEventListener('click', () => {
         if (loading) return;
-        history.pushState(null, '', location.pathname + (game?.mini ? '?mini' : ''));
+        history.pushState(null, '', location.pathname + (game?.mini ? '' : '?full'));
         start();
       });
       $('mode').addEventListener('click', () => {
         if (loading) return;
         const mini = document.body.classList.contains('mini');
-        history.pushState(null, '', location.pathname + (mini ? '' : '?mini'));
+        history.pushState(null, '', location.pathname + (mini ? '?full' : ''));
         start();
       });
       // The arrows step to the previous / next unclued entry, or the adjacent
