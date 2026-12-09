@@ -301,6 +301,19 @@ body {
 .card.loaded .sample {
   opacity: 1;
 }
+/* The j/k highlight: a bar beside the sample, so it follows centering. */
+.card .sample {
+  position: relative;
+}
+.card.current .sample::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 0.15em;
+  bottom: 0.15em;
+  width: 2px;
+  background: currentColor;
+}
 .card .info {
   margin-top: 6px;
   color: #888;
