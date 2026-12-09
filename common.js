@@ -279,17 +279,43 @@ window.Common = window.Common || {};
   // stack/wave/spiral: show on init, hide after `hideDelay`, reveal again
   // when the cursor enters the hint zone (or the bar itself), keep the bar
   // up while it's hovered. Returns { show, setLocked }. setLocked(true)
-  // pins the bar open (used by the text-editor input).
-  function initHintBar({ hintEl, hintZoneEl, hideDelay = 2500 }) {
+  // pins the bar open (used by the text-editor input). With `pinEl`, that
+  // button (and the "p" key) keeps the bar up for good, remembered across pages.
+  const HINT_PIN_KEY = 'hint-pinned';
+  function initHintBar({ hintEl, hintZoneEl, pinEl, hideDelay = 2500 }) {
     let hintTimer = null;
     let locked = false;
+    let pinned = !!pinEl && localStorage.getItem(HINT_PIN_KEY) === '1';
     function show() {
       hintEl.classList.remove('hidden');
       clearTimeout(hintTimer);
-      if (locked) return;
+      if (locked || pinned) return;
       hintTimer = setTimeout(() => hintEl.classList.add('hidden'), hideDelay);
     }
     show();
+    if (pinEl) {
+      const label = () => {
+        pinEl.querySelectorAll('.hb-pin-label').forEach((el) => {
+          el.textContent = pinned ? 'unpin bar' : 'pin bar';
+        });
+      };
+      const toggle = () => {
+        pinned = !pinned;
+        localStorage.setItem(HINT_PIN_KEY, pinned ? '1' : '0');
+        label();
+        show();
+      };
+      label();
+      pinEl.addEventListener('click', toggle);
+      document.addEventListener('keydown', (e) => {
+        if ((e.key === 'p' || e.key === 'P') && !e.repeat && !e.metaKey && !e.ctrlKey) {
+          const t = e.target;
+          if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable))
+            return;
+          toggle();
+        }
+      });
+    }
     // A tap while the bar is hidden only reveals it: clicks (including the
     // mouse events the same tap synthesizes) are swallowed for a beat, so
     // the buttons need a second, deliberate tap.
@@ -350,6 +376,37 @@ window.Common = window.Common || {};
         }
       },
     };
+  }
+
+  // A <dialog class="help-modal"> explaining the page: opens on the first
+  // visit to each page, then toggles from `buttonEl` or the "h" / "?" keys.
+  // Elements inside it marked data-close close it, as does a backdrop click.
+  function initHelpModal({ dialogEl, buttonEl }) {
+    const seenKey = 'help-seen:' + location.pathname;
+    const open = () => dialogEl.open || dialogEl.showModal();
+    const toggle = () => (dialogEl.open ? dialogEl.close() : open());
+    dialogEl.addEventListener('close', () => localStorage.setItem(seenKey, '1'));
+    // Keep clicks and taps from reaching the page's own tap handlers.
+    dialogEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (e.target === dialogEl || e.target.closest('[data-close]')) dialogEl.close();
+    });
+    dialogEl.addEventListener('touchend', (e) => e.stopPropagation());
+    if (buttonEl) buttonEl.addEventListener('click', toggle);
+    document.addEventListener('keydown', (e) => {
+      if (
+        (e.key === 'h' || e.key === 'H' || e.key === '?') &&
+        !e.repeat &&
+        !e.metaKey &&
+        !e.ctrlKey
+      ) {
+        const t = e.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+        toggle();
+      }
+    });
+    if (!localStorage.getItem(seenKey)) open();
+    return { open, toggle };
   }
 
   function escHtml(s) {
@@ -627,6 +684,7 @@ window.Common = window.Common || {};
     ensureEmojis,
     initHintBar,
     initHintUpdated,
+    initHelpModal,
     initFontCycle,
     initTextEditor,
     openSitemap,
