@@ -136,8 +136,8 @@ window.Common = window.Common || {};
     window.open(fontPageUrl(font), '_blank', 'noopener');
   }
 
-  function parseQueryItems() {
-    const raw = location.search.replace(/^\?/, '');
+  function parseQueryItems(search = location.search) {
+    const raw = search.replace(/^\?/, '');
     return raw
       .split('/')
       .map((s) => {

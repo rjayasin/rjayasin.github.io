@@ -553,8 +553,29 @@
       let liveLines = null;
       let textToken = 0;
 
+      // ?<text>[&auto[=<seconds>]], or ?auto=<seconds> for a random word. Only a
+      // trailing auto is an option, so a hand-typed "&" still shows as text.
+      function readUrl() {
+        const raw = location.search.replace(/^\?/, '');
+        const m = raw.match(/(?:^|&)auto=([\d.]*)$|&auto$/);
+        return {
+          text: m ? raw.slice(0, m.index) : raw,
+          auto: !!m,
+          interval: m ? parseFloat(m[1]) : NaN,
+        };
+      }
+
+      function syncUrl(text = readUrl().text) {
+        const search = [text, auto && `auto=${autoInterval}`].filter(Boolean).join('&');
+        history.replaceState(
+          null,
+          '',
+          location.pathname + (search && '?' + search) + location.hash
+        );
+      }
+
       function getSavedLines() {
-        const items = Common.parseQueryItems();
+        const items = Common.parseQueryItems(readUrl().text);
         return items.length ? items : fallbackItems || [];
       }
       const getLines = () => liveLines || getSavedLines();
@@ -1116,6 +1137,8 @@
 
       function refreshLabels() {
         document.getElementById('hb-mode-label').textContent = mode;
+        document.getElementById('hb-auto-label').textContent = auto ? 'on' : 'off';
+        document.getElementById('auto-every').hidden = !auto;
       }
 
       function refit() {
@@ -1308,11 +1331,12 @@
       );
 
       const intervalInput = document.getElementById('auto-interval');
-      let auto = false;
+      const urlOptions = readUrl();
+      let auto = urlOptions.auto;
       let autoTimer = 0;
       let autoInterval = Math.min(
         600,
-        Math.max(1, parseFloat(loadPref('transform-interval')) || 3)
+        Math.max(1, urlOptions.interval || parseFloat(loadPref('transform-interval')) || 1.5)
       );
       intervalInput.value = autoInterval;
 
@@ -1324,8 +1348,8 @@
 
       function toggleAuto() {
         auto = !auto;
-        document.getElementById('hb-auto-label').textContent = auto ? 'on' : 'off';
-        document.getElementById('auto-every').hidden = !auto;
+        refreshLabels();
+        syncUrl();
         scheduleAuto();
         showHint();
       }
@@ -1335,6 +1359,7 @@
         if (!(v >= 1)) return;
         autoInterval = Math.min(600, v);
         savePref('transform-interval', autoInterval);
+        syncUrl();
         scheduleAuto();
       });
       intervalInput.addEventListener('focus', () => setHintLocked(true));
@@ -1402,10 +1427,7 @@
       });
       textInput.addEventListener('blur', () => {
         const parts = splitLines(textInput.value);
-        if (parts.length) {
-          const search = '?' + parts.map(encodeURIComponent).join('/');
-          history.replaceState(null, '', location.pathname + search + location.hash);
-        }
+        if (parts.length) syncUrl(parts.map(encodeURIComponent).join('/'));
         liveLines = null;
         showSavedText();
         setText();
@@ -1473,23 +1495,20 @@
           Common.loadScript('/fonts.js'),
           Common.loadScript('/typefree-fonts.js'),
         ]);
-        if (!Common.parseQueryItems().length) {
+        if (!getSavedLines().length) {
           try {
             const words = (await (await fetch('/words.txt')).text()).split(/\s+/).filter(Boolean);
             if (words.length) {
               const word = words[Math.floor(Math.random() * words.length)];
               fallbackItems = [word];
-              history.replaceState(
-                null,
-                '',
-                location.pathname + '?' + encodeURIComponent(word) + location.hash
-              );
+              syncUrl(encodeURIComponent(word));
             }
           } catch {}
         }
         if (!getLines().length) fallbackItems = ['transform'];
         showSavedText();
         await setText();
+        scheduleAuto();
       }
       init();
     </script>
