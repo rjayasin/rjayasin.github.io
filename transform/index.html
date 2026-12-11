@@ -189,6 +189,9 @@
       body.dark #hint .hint-btn:hover {
         color: #ccc;
       }
+      .key {
+        font-weight: bold;
+      }
       #hb-menu,
       .touch-only {
         display: none;
@@ -450,8 +453,8 @@
         <div id="hint-scroll">
           <div id="hint-inner">
             <span class="item"
-              ><span class="hint-btn" id="hb-fi">+</span>/<span class="hint-btn" id="hb-fd">−</span>
-              font size</span
+              ><span class="hint-btn" id="hb-fi"><b>+</b></span
+              >/<span class="hint-btn" id="hb-fd"><b>−</b></span> font size</span
             ><span class="sep">·</span>
             <span class="item"
               ><span class="hint-btn pop-anchor" id="hb-mode"
@@ -495,6 +498,11 @@
             <span class="item"
               ><span class="hint-btn" id="hb-sitemap"
                 ><span class="key">s </span>sitemap</span
+              ></span
+            ><span class="sep">·</span>
+            <span class="item"
+              ><span class="hint-btn" id="hb-bar"
+                ><span class="key">b </span><span id="hb-bar-label">hide bar</span></span
               ></span
             >
           </div>
@@ -541,6 +549,7 @@
       }
 
       let mode = MODES.includes(loadPref('transform-mode')) ? loadPref('transform-mode') : 'morph';
+      let barShown = loadPref('transform-bar') !== 'hidden';
       let sizeScale = 1;
       let fallbackItems = null;
       let current = null;
@@ -1139,6 +1148,7 @@
         document.getElementById('hb-mode-label').textContent = mode;
         document.getElementById('hb-auto-label').textContent = auto ? 'on' : 'off';
         document.getElementById('auto-every').hidden = !auto;
+        document.getElementById('hb-bar-label').textContent = barShown ? 'hide bar' : 'keep bar';
       }
 
       function refit() {
@@ -1371,10 +1381,25 @@
         if (e.key === 'Enter' || e.key === 'Escape') intervalInput.blur();
       });
 
-      const { show: showHint, setLocked: setHintLocked } = Common.initHintBar({
+      const {
+        show: showHint,
+        setLocked: setHintLocked,
+        setPinned: setHintPinned,
+      } = Common.initHintBar({
         hintEl,
         hintZoneEl: document.getElementById('hint-zone'),
+        pinned: barShown,
       });
+
+      // Hidden, the bar still comes back while the cursor (or a tap) is at the top.
+      function toggleBar() {
+        barShown = !barShown;
+        savePref('transform-bar', barShown ? 'shown' : 'hidden');
+        refreshLabels();
+        setPopover(null);
+        setHintPinned(barShown);
+      }
+      document.getElementById('hb-bar').addEventListener('click', toggleBar);
       refreshLabels();
 
       document.getElementById('hb-fi').addEventListener('click', () => {
@@ -1477,6 +1502,7 @@
         else if (key === 'a') toggleAuto();
         else if (key === 'g' && current) Common.openFontSpecimen(current.name);
         else if (key === 'f') openInViewer();
+        else if (key === 'b') toggleBar();
       });
 
       Common.onTap(transform);

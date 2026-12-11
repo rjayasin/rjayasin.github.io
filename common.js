@@ -278,14 +278,18 @@ window.Common = window.Common || {};
   // Wires up the footer-style hint bar shared by border/box/clock/isometric/
   // stack/wave/spiral: show on init, hide after `hideDelay`, reveal again
   // when the cursor enters the hint zone (or the bar itself), keep the bar
-  // up while it's hovered. Returns { show, setLocked }. setLocked(true)
+  // up while it's hovered. Returns { show, setLocked, setPinned }. setLocked(true)
   // pins the bar open (used by the text-editor input). With `pinEl`, that
   // button (and the "p" key) keeps the bar up for good, remembered across pages.
+  // A page with its own control passes `pinned` and calls setPinned instead;
+  // setPinned(false) hides the bar at once.
   const HINT_PIN_KEY = 'hint-pinned';
-  function initHintBar({ hintEl, hintZoneEl, pinEl, hideDelay = 2500 }) {
+  function initHintBar({ hintEl, hintZoneEl, pinEl, pinned = false, hideDelay = 2500 }) {
     let hintTimer = null;
     let locked = false;
-    let pinned = !!pinEl && localStorage.getItem(HINT_PIN_KEY) === '1';
+    // Hidden with the cursor still over it: stay hidden until the cursor leaves.
+    let dismissed = false;
+    if (pinEl) pinned = localStorage.getItem(HINT_PIN_KEY) === '1';
     function show() {
       hintEl.classList.remove('hidden');
       clearTimeout(hintTimer);
@@ -321,8 +325,13 @@ window.Common = window.Common || {};
     // the buttons need a second, deliberate tap.
     let revealTapAt = -Infinity;
     if (hintZoneEl) {
-      hintZoneEl.addEventListener('mouseenter', show);
-      hintZoneEl.addEventListener('mousemove', show);
+      const hoverShow = () => dismissed || show();
+      hintZoneEl.addEventListener('mouseenter', hoverShow);
+      hintZoneEl.addEventListener('mousemove', hoverShow);
+      document.addEventListener('mouseover', (e) => {
+        if (e.target !== hintZoneEl && !hintEl.contains(e.target)) dismissed = false;
+      });
+      document.documentElement.addEventListener('mouseleave', () => (dismissed = false));
       hintZoneEl.addEventListener(
         'touchstart',
         () => {
@@ -362,10 +371,19 @@ window.Common = window.Common || {};
       clearTimeout(hintTimer);
       hintEl.classList.remove('hidden');
     });
-    hintEl.addEventListener('mouseleave', show);
+    hintEl.addEventListener('mouseleave', () => {
+      if (!hintEl.classList.contains('hidden')) show();
+    });
     initHintUpdated({ hintEl });
     return {
       show,
+      setPinned: (v) => {
+        pinned = v;
+        dismissed = !v && (hintEl.matches(':hover') || !!hintZoneEl?.matches(':hover'));
+        if (pinned) return show();
+        clearTimeout(hintTimer);
+        hintEl.classList.add('hidden');
+      },
       setLocked: (v) => {
         locked = v;
         if (locked) {
