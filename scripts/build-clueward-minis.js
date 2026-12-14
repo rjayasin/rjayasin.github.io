@@ -13,6 +13,15 @@
 // with the answer's most common past clue standing in as the puzzle's clue.
 // The fill is seeded, so a rebuild writes the same minis. Prints the mini
 // count, which MINIS in the page must match.
+//
+// Answers clued mostly by people's and places' names (ANITA: "Singer Baker",
+// ERIE: "Cleveland's lake") are vowel-heavy and cross easily, so a uniform
+// pick put about 15% name clues in the minis against 11.5% in full puzzles.
+// Each answer's name share is the part of its past clues that mention a
+// proper noun after their first word. Candidates are picked with weight
+// (1 - share)^2, and a grid takes at most MAX_NAMES answers whose share is
+// NAME_SHARE or more. With these settings minis average 11.6% name clues
+// over three seeds; see clueward/README.md.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -26,6 +35,21 @@ const MAX_USES = 6;
 const OBSCURE =
   /abbr|\borg\b|for short|initials|prefix|suffix|, in [A-Z]|french|spanish|german|latin|italian/i;
 const BLOCK = new Set(['ASS', 'ANAL', 'NATES', 'RAPE', 'RAPED', 'PENIS', 'SLUT', 'NAZI', 'NAZIS']);
+const NAME_SHARE = 0.5;
+const MAX_NAMES = 3;
+
+// The share of an answer's past clues that name someone or somewhere: a
+// capitalized word after the first ("Singer Baker"), not an all-caps
+// abbreviation ("NASA").
+function nameShare(clues) {
+  const named = clues.filter((c) =>
+    (c.match(/[A-Za-z][A-Za-z'-]*/g) || []).slice(1).some((w) => {
+      const word = w.split("'")[0];
+      return /^[A-Z]/.test(word) && word !== word.toUpperCase();
+    })
+  );
+  return named.length / clues.length;
+}
 
 // Block patterns, '#' for a black square, each symmetric under a half turn.
 const PATTERNS = [
@@ -62,10 +86,12 @@ const past = {};
 for (const f of fs.readdirSync(path.join(DATA, 'past')))
   Object.assign(past, JSON.parse(fs.readFileSync(path.join(DATA, 'past', f), 'utf8')));
 const byLen = {};
+const share = {};
 for (const [ans, clues] of Object.entries(past)) {
   if (ans.length < 3 || ans.length > SIZE || clues.length < MIN_PAST) continue;
   if (!/^[A-Z]+$/.test(ans) || !known(ans) || BLOCK.has(ans)) continue;
   if (clues.filter((c) => OBSCURE.test(c)).length > clues.length * 0.3) continue;
+  share[ans] = nameShare(clues);
   (byLen[ans.length] ||= []).push(ans);
 }
 
@@ -117,7 +143,15 @@ function fill(pattern) {
       const list = cells[i] && (byPos[len][k].get(cells[i]) || []);
       if (list && list.length < pool.length) pool = list;
     });
-    return pool.filter((w) => !used.has(w) && (uses[w] || 0) < MAX_USES && fits(s, w));
+    let names = 0;
+    for (const w of used) if (share[w] >= NAME_SHARE) names++;
+    return pool.filter(
+      (w) =>
+        !used.has(w) &&
+        (uses[w] || 0) < MAX_USES &&
+        fits(s, w) &&
+        (names < MAX_NAMES || share[w] < NAME_SHARE)
+    );
   };
   function go(left) {
     if (!left.length) return true;
@@ -131,7 +165,13 @@ function fill(pattern) {
     }
     const rest = left.filter((s) => s !== best);
     for (let n = 0; n < 8 && bestCands.length; n++) {
-      const w = bestCands.splice(Math.floor(rand() * bestCands.length), 1)[0];
+      // Weighted by (1 - share)^2: ANITA, with names in 78% of its past
+      // clues, is about 1/20 as likely as an answer with none.
+      const weights = bestCands.map((c) => (1 - share[c]) ** 2 || 0.001);
+      let x = rand() * weights.reduce((a, b) => a + b, 0);
+      let at = 0;
+      while (at < weights.length - 1 && (x -= weights[at]) > 0) at++;
+      const w = bestCands.splice(at, 1)[0];
       const before = best.cells.map((i) => cells[i]);
       best.cells.forEach((i, k) => (cells[i] = w[k]));
       used.add(w);
