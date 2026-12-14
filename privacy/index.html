@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ruvan / privacy</title>
+    <link rel="icon" id="favicon" />
+    <link rel="stylesheet" href="/common.css" />
+    <style>
+      body {
+        font-family: monospace;
+        font-size: 13px;
+        line-height: 1.6;
+        padding: 48px 32px;
+        max-width: 720px;
+      }
+      header {
+        margin-bottom: 15px;
+      }
+      a {
+        color: inherit;
+      }
+      header a {
+        text-decoration: none;
+      }
+      header a:hover {
+        text-decoration: underline;
+      }
+      h1,
+      h2 {
+        font-size: 13px;
+        font-weight: normal;
+        letter-spacing: 0.05em;
+      }
+      h1 .crumb,
+      h2 {
+        color: #888;
+      }
+      h2 {
+        margin-bottom: 4px;
+      }
+      p {
+        margin-bottom: 12px;
+      }
+      @media (max-width: 640px) {
+        body {
+          font-size: 15px;
+          padding: 32px 20px;
+        }
+        h1,
+        h2 {
+          font-size: 15px;
+        }
+      }
+    </style>
+    <script src="/common.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1><a class="crumb" href="/">Ruvan</a> <span class="crumb">/</span> privacy</h1>
+    </header>
+    <main>
+      <h2>gws-cli-ruvan</h2>
+      <p>
+        This is a personal tool used only by its owner. It runs on the owner's computer and uses
+        Google APIs to access the owner's own Google account.
+      </p>
+      <p>
+        It is not offered to other people, and it does not collect, store or share anyone else's
+        data.
+      </p>
+    </main>
+    <script>
+      Common.paintFavicon({ glyph: '🔒', fontSize: 38, transparent: true });
+      Common.initDarkMode();
+    </script>
+  </body>
+</html>
