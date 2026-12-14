@@ -4,7 +4,7 @@ A reverse crossword, at
 [rjayasin.github.io/clueward](https://rjayasin.github.io/clueward/): the grid is
 filled in and you write a clue for each answer. A clue counts if it matches a
 clue the NYT crossword has run for that answer. This file is about how that
-match is decided.
+match is decided, and how the minis are built.
 
 ## Files
 
@@ -23,6 +23,8 @@ match is decided.
 - `data/past/*.json`: every past clue for each answer, most common first (ties
   shortest first), sharded by an FNV-1a hash of the answer. Written by
   `scripts/build-clueward.js`.
+- `data/minis/*.json`: the 1,000 minis, written by
+  `scripts/build-clueward-minis.js`. See [Minis](#minis).
 
 ## How a guess is judged
 
@@ -101,6 +103,41 @@ covers by stem alone. Only if none of them gives `yes` is the guess compared
 with all of them. While an entry stays selected, the page embeds its past
 clues 40 at a time in the background, so a guess usually only needs its own
 words embedded.
+
+## Minis
+
+`scripts/build-clueward-minis.js` fills 5×5 grids with answers that have at
+least 12 past clues, and gives each entry its answer's most common past clue.
+
+Minis have about as many name clues as full puzzles. A name clue is one about a
+specific person, real, fictional or mythological: the clue names them ("Actor
+Wallach") or the answer is them ("Famous duelist" for BURR). Places, brands
+and titles don't count. Answers clued by name, like ANITA ("Singer Baker"), are
+vowel-heavy and cross easily. When the fill picked candidates uniformly, the
+minis had nearly twice the name clues of full puzzles. So the build:
+
+1. Scores each answer's name share: the fraction of its past clues with a
+   capitalized word after the first, not counting all-caps abbreviations.
+   ANITA scores 0.78, ERIE 0.52, ROSE 0.43 and EYE 0.04.
+2. Picks each fill candidate with weight (1 − share)², so ANITA is about 1/20
+   as likely as an answer with no name clues.
+3. Allows at most `MAX_NAMES` (3) answers in a grid with a share of at least
+   `NAME_SHARE` (0.5).
+
+| Name clues          | Hand count of 200 random clues | Automatic count of every clue |
+| ------------------- | ------------------------------ | ----------------------------- |
+| Full NYT puzzles    | 13.5%                          | 11.5%                         |
+| Minis, uniform fill | 24.5%                          | 15.3%                         |
+| Minis now           | 14.5%                          | 11.3%                         |
+
+The automatic count isn't in the repo. It combines spaCy's English entity model
+with name words mined from past clues, so it undercounts, but equally in full
+puzzles and minis. The weight and cap were chosen by rebuilding with several
+settings and three seeds each, and taking the one whose minis averaged closest
+to full puzzles (11.6% against 11.5%). Name share is a proxy: it also counts
+places, so it is only used to steer the fill, not to measure it.
+
+A rebuild changes every mini, so bump `DATA` in `index.html` with it.
 
 ## Testing
 
