@@ -436,6 +436,7 @@ window.typefreeFonts = {
   Panamera: [0, '2023-09-12', 'https://typefree.org/family/Panamera'],
   Panchang: [0, '2021-03-15', 'https://typefree.org/family/Panchang'],
   'Panchi Mono': [4, '2023-02-23', 'https://typefree.org/family/Panchi%20Mono'],
+  'Paper Mono': [4, '2026-10-07', 'https://typefree.org/family/Paper%20Mono'],
   Paquito: [1, '2021-04-09', 'https://www.fontshare.com/fonts/paquito'],
   Paradox: [2, '2024-11-29', 'https://typefree.org/family/Paradox'],
   Paragon: [1, '2019-06-16', 'https://typefree.org/family/Paragon'],
