@@ -50,7 +50,6 @@
           monospace;
       }
       #top {
-        position: relative;
         flex: 0 0 auto;
         padding: 20px 16px 12px;
         border-bottom: 1px solid var(--line);
@@ -90,13 +89,34 @@
       #status .sort-btn.active {
         color: inherit;
       }
+      #sort-btn {
+        position: relative;
+      }
+      #sort-btn:focus-within {
+        color: inherit;
+      }
+      /* An invisible native select over the label, which can then be exactly as
+         wide as the current sort. 16px keeps iOS from zooming in on it. */
+      #sort {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        font-size: 16px;
+        opacity: 0;
+        cursor: pointer;
+      }
       #sorts[hidden] {
         display: none;
       }
-      /* Floats under the header rather than pushing the results down. */
+      /* Zero height, so the list floats under the header rather than pushing the
+         results down. With an empty box it takes the results' place instead. */
+      #examples-wrap {
+        position: relative;
+        flex: 0 0 auto;
+      }
       #examples {
         position: absolute;
-        top: calc(100% - 4px);
+        top: -5px;
         left: 50%;
         transform: translateX(-50%);
         z-index: 5;
@@ -108,7 +128,36 @@
         border-radius: 6px;
         box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
       }
-      #examples[hidden] {
+      body:not(.empty) #examples[hidden],
+      body.empty #query-btns,
+      body.empty #results {
+        display: none;
+      }
+      body.empty #examples-wrap {
+        display: flex;
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 16px 16px 64px;
+      }
+      body.empty #examples {
+        display: block;
+        position: static;
+        transform: none;
+        margin: auto;
+        border: none;
+        box-shadow: none;
+        background: none;
+      }
+      #examples h2 {
+        margin: 0;
+        padding: 4px 8px;
+        font: inherit;
+        font-weight: bold;
+        text-align: center;
+        color: var(--muted);
+      }
+      body:not(.empty) #examples h2 {
         display: none;
       }
       #examples button {
@@ -304,13 +353,24 @@
         <span id="count"></span
         ><span id="sorts" hidden>
           ·
-          <span class="sort-btn" id="sort-alpha">a–z</span>
-          ·
-          <span class="sort-btn" id="sort-length">length</span></span
+          <span class="sort-btn" id="sort-btn"
+            ><span id="sort-label">sort: a–z</span>
+            <select id="sort" aria-label="sort">
+              <option value="alpha-asc">a–z</option>
+              <option value="alpha-desc">z–a</option>
+              <option value="length-desc">longest</option>
+              <option value="length-asc">shortest</option>
+            </select></span
+          ></span
         >
-        · <span class="sort-btn" id="ex-btn">examples</span>
+        <span id="query-btns"
+          >· <span class="sort-btn" id="ex-btn">examples</span> ·
+          <span class="sort-btn" id="clear-btn">clear</span></span
+        >
       </div>
-      <div id="examples" hidden></div>
+    </div>
+    <div id="examples-wrap">
+      <div id="examples" hidden><h2>example searches</h2></div>
     </div>
     <div id="results"></div>
     <svg id="link" hidden aria-hidden="true"><path /></svg>
@@ -340,7 +400,7 @@
       Common.paintFaviconR();
       Common.initDarkMode();
 
-      const WORDS_URL = 'https://raw.githubusercontent.com/dolph/dictionary/master/enable1.txt';
+      const WORDS_URL = '/word-search/enable1.txt';
       const PAGE = 300;
 
       const qEl = document.getElementById('q');
@@ -386,14 +446,12 @@
         return out;
       }
 
-      function paintSorts() {
-        const arrow = sortAsc ? ' ↑' : ' ↓';
-        const alphaEl = document.getElementById('sort-alpha');
-        const lengthEl = document.getElementById('sort-length');
-        alphaEl.textContent = 'a–z' + (sortKey === 'alpha' ? arrow : '');
-        lengthEl.textContent = 'length' + (sortKey === 'length' ? arrow : '');
-        alphaEl.classList.toggle('active', sortKey === 'alpha');
-        lengthEl.classList.toggle('active', sortKey === 'length');
+      const sortEl = document.getElementById('sort');
+      const sortLabel = document.getElementById('sort-label');
+
+      function paintSort() {
+        sortEl.value = sortKey + (sortAsc ? '-asc' : '-desc');
+        sortLabel.textContent = 'sort: ' + sortEl.selectedOptions[0].text;
       }
 
       function appendPage() {
@@ -443,6 +501,8 @@
         ordering = [];
         shown = 0;
         sortsEl.hidden = true;
+        document.body.classList.toggle('empty', !q);
+        if (!q) showExamples(false);
         if (!words) {
           countEl.textContent = 'loading enable1…';
           return;
@@ -463,7 +523,7 @@
         if (literal) msg += ' · literal (invalid regex)';
         countEl.textContent = msg;
         sortsEl.hidden = false;
-        paintSorts();
+        paintSort();
       }
 
       resultsEl.addEventListener('scroll', fill, { passive: true });
@@ -757,7 +817,7 @@
       }
 
       document.addEventListener('keydown', (e) => {
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.target === sortEl || e.metaKey || e.ctrlKey || e.altKey) return;
         if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && ordering.length) {
           e.preventDefault();
           step(e.key === 'ArrowDown' ? 1 : -1);
@@ -862,23 +922,28 @@
         qEl.select();
       });
 
-      // Clicking the active sort reverses it; the other switches, ascending.
-      function chooseSort(key) {
-        if (sortKey === key) sortAsc = !sortAsc;
-        else {
-          sortKey = key;
-          sortAsc = true;
-        }
+      // Blurs so the arrow keys go back to stepping through the results.
+      sortEl.addEventListener('change', () => {
+        const [key, dir] = sortEl.value.split('-');
+        sortKey = key;
+        sortAsc = dir === 'asc';
+        sortEl.blur();
         syncUrl();
         render();
-      }
+      });
 
-      document.getElementById('sort-alpha').addEventListener('click', () => chooseSort('alpha'));
-      document.getElementById('sort-length').addEventListener('click', () => chooseSort('length'));
+      document.getElementById('clear-btn').addEventListener('click', () => {
+        qEl.value = '';
+        syncUrl();
+        render();
+        qEl.focus();
+      });
 
       const EXAMPLES = [
+        ['longest words on the top row of a keyboard', '^[qwertyuiop]{10,}$'],
+        ['words that are a doubled chunk', '^(...+)\\1$'],
         ['words with a q not followed by u', 'q(?!u)'],
-        ['words containing r, u, v, a and n, in any order', '(?=.*r)(?=.*u)(?=.*v)(?=.*a)(?=.*n)'],
+        ['words with at least 3 double letter pairs', '(\\w)\\1\\w*(\\w)\\2\\w*(\\w)\\3'],
         [
           'words with letters in alphabetical order',
           '^a*b*c*d*e*f*g*h*i*j*k*l*m*n*o*p*q*r*s*t*u*v*w*x*y*z*$',
@@ -887,7 +952,7 @@
           'words with letters in reverse alphabetical order',
           '^z*y*x*w*v*u*t*s*r*q*p*o*n*m*l*k*j*i*h*g*f*e*d*c*b*a*$',
         ],
-        ['words with at least 3 double letter pairs', '(\\w)\\1\\w*(\\w)\\2\\w*(\\w)\\3'],
+        ['words containing r, u, v, a and n, in any order', '(?=.*r)(?=.*u)(?=.*v)(?=.*a)(?=.*n)'],
       ];
       const examplesEl = document.getElementById('examples');
       const exBtn = document.getElementById('ex-btn');
