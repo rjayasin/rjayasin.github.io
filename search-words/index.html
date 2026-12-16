@@ -227,6 +227,11 @@
         cursor: pointer;
         -webkit-tap-highlight-color: transparent;
       }
+      /* Only as wide as the longest match, so the block can be centered by eye;
+         the spare 3ch leaves room beside the word to click for its definition. */
+      body:not(.one-col) #results .row {
+        max-width: calc(var(--longest) * 1ch + 3ch);
+      }
       #results .row.cur {
         background: var(--hover);
       }
@@ -510,6 +515,18 @@
         while (guard-- > 0 && shown < ordering.length && nearEnd()) appendPage();
       }
 
+      // Columns that all fit on screen sit in the middle of it; any more pan
+      // sideways from the left edge.
+      function centerCols() {
+        const r = resultsEl;
+        r.style.transform = '';
+        if (document.body.classList.contains('one-col') || !shown) return;
+        if (r.scrollWidth > r.clientWidth) return;
+        const { left } = r.firstElementChild.getBoundingClientRect();
+        const { right } = r.lastElementChild.getBoundingClientRect();
+        r.style.transform = `translateX(${Math.round((innerWidth - left - right) / 2)}px)`;
+      }
+
       function render() {
         const q = qEl.value.trim();
         hidePop();
@@ -531,11 +548,16 @@
         }
         const { re, literal } = matcher(q);
         const matches = [];
+        let longest = 0;
         for (const w of words) {
-          if (re.test(w)) matches.push(w);
+          if (!re.test(w)) continue;
+          matches.push(w);
+          if (w.length > longest) longest = w.length;
         }
+        resultsEl.style.setProperty('--longest', longest);
         ordering = ordered(matches);
         fill();
+        centerCols();
         let msg =
           ordering.length.toLocaleString() + (ordering.length === 1 ? ' match' : ' matches');
         if (literal) msg += ' · literal (invalid regex)';
@@ -545,7 +567,10 @@
       }
 
       resultsEl.addEventListener('scroll', fill, { passive: true });
-      window.addEventListener('resize', fill);
+      window.addEventListener('resize', () => {
+        fill();
+        centerCols();
+      });
 
       const DEF_URL = 'https://en.wiktionary.org/api/rest_v1/page/definition/';
       const popEl = document.getElementById('pop');
@@ -1041,6 +1066,7 @@
       document.getElementById('hb-cols').addEventListener('click', () => {
         const oneCol = document.body.classList.toggle('one-col');
         colsLabel.textContent = oneCol ? 'columns' : '1 column';
+        centerCols();
         showHint();
       });
       const defsLabel = document.getElementById('defs-label');
