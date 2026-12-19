@@ -102,6 +102,11 @@
         pointer-events: none;
         transition: opacity 0.6s ease;
       }
+      #hint .more {
+        display: inline-block;
+        margin-top: 6px;
+        opacity: 0.75;
+      }
       #hint.gone {
         opacity: 0;
       }
@@ -114,7 +119,13 @@
       <g id="ghost" class="ghost"></g>
       <g id="arcs"></g>
     </svg>
-    <div id="hint">tap a tile · hold empty space to add one · hold a tile to remove it</div>
+    <div id="hint">
+      tap a tile · hold empty space to add one · hold a tile to remove it<br />
+      <span class="more"
+        >drag to pan · scroll or pinch to zoom · right-drag or twist to turn · double-tap to
+        reset</span
+      >
+    </div>
     <script>
       Common.paintFavicon({ glyph: '◆', fontSize: 44, transparent: true });
       Common.initDarkMode();
@@ -133,8 +144,24 @@
       const COS = Math.cos(Math.PI / 6);
       const SIN = Math.sin(Math.PI / 6);
       const ZS = 0.82;
-      function project(x, y, z) {
-        return [(x - y) * COS * U, (x + y) * SIN * U - z * ZS * U];
+      // The view turns about the vertical axis: `a` spins the ground plane
+      // before the isometric projection. CA / SA hold the angle on screen now.
+      let CA = 1;
+      let SA = 0;
+      function project(x, y, z, ca = CA, sa = SA) {
+        const xr = x * ca - y * sa;
+        const yr = x * sa + y * ca;
+        return [(xr - yr) * COS * U, (xr + yr) * SIN * U - z * ZS * U];
+      }
+      // The ground point (z = 0) that projects to (X, Y) at angle `a`.
+      function unproject(X, Y, a) {
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const p = X / (COS * U);
+        const q = Y / (SIN * U);
+        const xr = (p + q) / 2;
+        const yr = (q - p) / 2;
+        return [xr * ca + yr * sa, yr * ca - xr * sa];
       }
       function pts(list) {
         return list.map((p) => p.map((n) => n.toFixed(2)).join(',')).join(' ');
@@ -150,37 +177,76 @@
       const tilesLayer = document.getElementById('tiles');
       const ghost = document.getElementById('ghost');
       const arcsLayer = document.getElementById('arcs');
+      let ghostCell = null;
 
+      // Four sides, each with its outward normal, then the top.
       function faces(c, r) {
         const x0 = c * SIZE - SIZE;
         const y0 = r * SIZE - SIZE;
         const x1 = x0 + SIZE;
         const y1 = y0 + SIZE;
+        const side = (ax, ay, bx, by, nx, ny) => ({
+          n: [nx, ny],
+          p: [
+            [ax, ay, THICK],
+            [bx, by, THICK],
+            [bx, by, 0],
+            [ax, ay, 0],
+          ],
+        });
         return [
-          [
-            [x0, y1, THICK],
-            [x1, y1, THICK],
-            [x1, y1, 0],
-            [x0, y1, 0],
-          ],
-          [
-            [x1, y0, THICK],
-            [x1, y1, THICK],
-            [x1, y1, 0],
-            [x1, y0, 0],
-          ],
-          [
-            [x0, y0, THICK],
-            [x1, y0, THICK],
-            [x1, y1, THICK],
-            [x0, y1, THICK],
-          ],
-        ].map((face) => face.map((p) => project(...p)));
+          side(x0, y1, x1, y1, 0, 1),
+          side(x1, y0, x1, y1, 1, 0),
+          side(x0, y0, x1, y0, 0, -1),
+          side(x0, y0, x0, y1, -1, 0),
+          {
+            n: null,
+            p: [
+              [x0, y0, THICK],
+              [x1, y0, THICK],
+              [x1, y1, THICK],
+              [x0, y1, THICK],
+            ],
+          },
+        ];
+      }
+      // A side shows when its normal, turned with the view, points at the eye.
+      function facing(n) {
+        if (!n) return true;
+        return n[0] * CA - n[1] * SA + (n[0] * SA + n[1] * CA) > 1e-6;
+      }
+      function makeFaces(parent, attrs) {
+        return Array.from({ length: 5 }, () => el('polygon', attrs, parent));
+      }
+      function drawFaces(c, r, polys) {
+        faces(c, r).forEach((f, i) => {
+          const on = facing(f.n);
+          polys[i].style.display = on ? '' : 'none';
+          if (on) polys[i].setAttribute('points', pts(f.p.map((q) => project(...q))));
+        });
+      }
+      const ghostPolys = makeFaces(ghost, {});
+      // Larger is nearer the eye: draw it later.
+      function depth(t) {
+        return t.cx * (CA + SA) + t.cy * (CA - SA);
       }
 
       const tiles = [];
+      const leaving = [];
       const key = (c, r) => `${c},${r}`;
       const occupied = new Map();
+
+      // Keep the tiles in back-to-front order for the current angle.
+      function restack() {
+        const all = tiles.concat(leaving).sort((a, b) => depth(a) - depth(b));
+        const kids = tilesLayer.children;
+        if (all.every((t, i) => kids[i] === t.g)) return;
+        const focused = document.activeElement;
+        all.forEach((t) => tilesLayer.appendChild(t.g));
+        if (focused && focused !== document.activeElement && focused.isConnected) {
+          focused.focus({ preventScroll: true });
+        }
+      }
 
       function addTile(c, r, dropIn) {
         const g = el('g', {
@@ -189,11 +255,9 @@
           role: 'button',
           'aria-label': `tile ${tiles.length + 1}`,
         });
-        faces(c, r).forEach((face) => el('polygon', { class: 'face', points: pts(face) }, g));
-        const nearer = tiles
-          .filter((t) => t.c + t.r > c + r)
-          .sort((a, b) => a.c + a.r - (b.c + b.r))[0];
-        tilesLayer.insertBefore(g, nearer ? nearer.g : null);
+        const polys = makeFaces(g, { class: 'face' });
+        drawFaces(c, r, polys);
+        tilesLayer.appendChild(g);
 
         const tile = {
           c,
@@ -201,6 +265,7 @@
           cx: c * SIZE - SIZE / 2,
           cy: r * SIZE - SIZE / 2,
           g,
+          polys,
           impulses: [],
           lift: 0,
           drop: dropIn && !reduceMotion ? performance.now() : null,
@@ -208,6 +273,7 @@
         tiles.push(tile);
         occupied.set(key(c, r), tile);
         g.tile = tile;
+        restack();
         g.addEventListener('keydown', (e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
@@ -302,19 +368,31 @@
       const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
       const clamp01 = (t) => Math.max(0, Math.min(1, t));
 
+      // The camera: the ground point at the middle of the screen, the scale in
+      // pixels per SVG unit, and the angle the view is turned about the
+      // vertical. Until the person moves it, it follows the tiles to fit them.
       const START_W = 460;
-      let view = null;
-      let viewTo = null;
-      let viewAt = 0;
-      function fitView() {
+      const MIN_S = 0.08;
+      const MAX_S = 8;
+      const cam = { x: 0, y: 0, s: 1, a: 0 };
+      let camTo = null;
+      let camAt = 0;
+      let auto = true;
+      let laidAngle = null;
+      const W = () => window.innerWidth;
+      const H = () => window.innerHeight;
+      function fitView(a) {
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
         let minX = Infinity;
         let maxX = -Infinity;
         let minY = Infinity;
         let maxY = -Infinity;
         tiles.forEach((t) =>
           faces(t.c, t.r)
-            .flat()
-            .forEach(([x, y]) => {
+            .flatMap((f) => f.p)
+            .forEach((q) => {
+              const [x, y] = project(...q, ca, sa);
               minX = Math.min(minX, x);
               maxX = Math.max(maxX, x);
               minY = Math.min(minY, y);
@@ -325,43 +403,119 @@
         maxX += 0.3 * U;
         minY -= 1.0 * U;
         maxY += 0.4 * U;
-        const W = window.innerWidth;
-        const H = window.innerHeight;
-        const scale = Math.min(
-          W / (maxX - minX),
-          H / (maxY - minY),
-          Math.min(0.88 * W, 0.78 * H, 640) / START_W
+        const s = Math.min(
+          W() / (maxX - minX),
+          H() / (maxY - minY),
+          Math.min(0.88 * W(), 0.78 * H(), 640) / START_W
         );
-        const w = W / scale;
-        const h = H / scale;
-        return [(minX + maxX - w) / 2, (minY + maxY - h) / 2, w, h];
+        const [x, y] = unproject((minX + maxX) / 2, (minY + maxY) / 2, a);
+        return { x, y, s, a };
       }
-      function setView(v) {
-        view = v;
-        scene.setAttribute('viewBox', v.map((n) => n.toFixed(2)).join(' '));
+      // The ground point under a spot on the screen.
+      function groundAt(c, clientX, clientY, lift = 0) {
+        const [px, py] = project(c.x, c.y, 0, Math.cos(c.a), Math.sin(c.a));
+        return unproject(
+          px + (clientX - W() / 2) / c.s,
+          py + (clientY - H() / 2) / c.s + lift * ZS * U,
+          c.a
+        );
+      }
+      // Move the camera so ground point g sits under a spot on the screen.
+      function pinTo(c, g, clientX, clientY) {
+        const [dx, dy] = unproject((clientX - W() / 2) / c.s, (clientY - H() / 2) / c.s, c.a);
+        c.x = g[0] - dx;
+        c.y = g[1] - dy;
+      }
+      function panBy(c, fromX, fromY, toX, toY) {
+        pinTo(c, groundAt(c, fromX, fromY), toX, toY);
+      }
+      function zoomAt(c, factor, clientX, clientY) {
+        const g = groundAt(c, clientX, clientY);
+        c.s = Math.max(MIN_S, Math.min(MAX_S, c.s * factor));
+        pinTo(c, g, clientX, clientY);
+      }
+      function turnAt(c, da, clientX, clientY) {
+        const g = groundAt(c, clientX, clientY);
+        c.a += da;
+        pinTo(c, g, clientX, clientY);
+      }
+      // A direct move by the person: stop any easing and stop fitting.
+      function moved() {
+        camTo = null;
+        auto = false;
+        wake();
+      }
+      // An eased move, for keys and resets.
+      function glide(change) {
+        const to = { ...(camTo ?? cam) };
+        change(to);
+        camTo = to;
+        camAt = performance.now();
+        wake();
+      }
+      function refit() {
+        if (!auto) return;
+        camTo = fitView((camTo ?? cam).a);
+        camAt = performance.now();
+      }
+      function resetView() {
+        auto = true;
+        // Unwind the shorter way round.
+        const a = 2 * Math.PI * Math.round(cam.a / (2 * Math.PI));
+        camTo = fitView(a);
+        camAt = performance.now();
+        wake();
+      }
+      function relayout() {
+        CA = Math.cos(cam.a);
+        SA = Math.sin(cam.a);
+        laidAngle = cam.a;
+        tiles.concat(leaving).forEach((t) => drawFaces(t.c, t.r, t.polys));
+        if (ghostCell) drawFaces(...ghostCell, ghostPolys);
+        restack();
+      }
+      function applyCamera() {
+        if (cam.a !== laidAngle) relayout();
+        const [px, py] = project(cam.x, cam.y, 0);
+        const w = W() / cam.s;
+        const h = H() / cam.s;
+        scene.setAttribute(
+          'viewBox',
+          [px - w / 2, py - h / 2, w, h].map((n) => n.toFixed(2)).join(' ')
+        );
       }
       function stepView(now) {
-        if (!viewTo) return false;
-        const k = 1 - Math.exp(-(now - viewAt) / 110);
-        viewAt = now;
-        const next = view.map((n, i) => n + (viewTo[i] - n) * clamp01(k));
-        if (next.every((n, i) => Math.abs(n - viewTo[i]) < 0.05)) {
-          setView(viewTo);
-          viewTo = null;
+        if (!camTo) return false;
+        const k = clamp01(1 - Math.exp(-(now - camAt) / 110));
+        camAt = now;
+        cam.x += (camTo.x - cam.x) * k;
+        cam.y += (camTo.y - cam.y) * k;
+        cam.a += (camTo.a - cam.a) * k;
+        cam.s *= Math.pow(camTo.s / cam.s, k);
+        const near =
+          Math.abs(cam.x - camTo.x) < 4e-4 &&
+          Math.abs(cam.y - camTo.y) < 4e-4 &&
+          Math.abs(cam.a - camTo.a) < 2e-4 &&
+          Math.abs(Math.log(cam.s / camTo.s)) < 4e-4;
+        if (near) {
+          Object.assign(cam, camTo);
+          camTo = null;
           return false;
         }
-        setView(next);
         return true;
       }
-      setView(fitView());
       window.addEventListener('resize', () => {
-        viewTo = null;
-        setView(fitView());
+        if (auto) {
+          camTo = null;
+          Object.assign(cam, fitView(cam.a));
+        }
+        applyCamera();
       });
 
       let running = false;
       function frame(now) {
-        let busy = false;
+        let busy = stepView(now);
+        applyCamera();
 
         tiles.forEach((tile) => {
           let lift = 0;
@@ -398,8 +552,6 @@
             leaving.splice(k, 1);
           } else busy = true;
         }
-
-        if (stepView(now)) busy = true;
 
         for (let k = arcs.length - 1; k >= 0; k--) {
           const a = arcs[k];
@@ -458,10 +610,8 @@
       }
 
       function cellAt(clientX, clientY) {
-        const p = new DOMPoint(clientX, clientY).matrixTransform(scene.getScreenCTM().inverse());
-        const a = p.x / (COS * U);
-        const b = (p.y + THICK * ZS * U) / (SIN * U);
-        return [Math.floor((a + b) / 2 / SIZE) + 1, Math.floor((b - a) / 2 / SIZE) + 1];
+        const [x, y] = groundAt(cam, clientX, clientY, THICK);
+        return [Math.floor(x / SIZE) + 1, Math.floor(y / SIZE) + 1];
       }
       function canPlace(c, r) {
         return !occupied.has(key(c, r));
@@ -469,8 +619,7 @@
       function place(c, r) {
         const tile = addTile(c, r, true);
         retireHint(0);
-        viewTo = fitView();
-        viewAt = performance.now();
+        refit();
         active.forEach((src) => {
           if (adjacent(src, tile)) launchArc(src, tile);
         });
@@ -478,7 +627,6 @@
       }
 
       const LEAVE_MS = 360;
-      const leaving = [];
       function removeTile(tile) {
         if (tiles.length <= 1) return;
         const now = performance.now();
@@ -496,16 +644,15 @@
         tile.leave = now;
         leaving.push(tile);
         retireHint(0);
-        viewTo = fitView();
-        viewAt = now;
+        refit();
         wake();
       }
 
       const HOLD_MS = 450;
       let press = null;
       function showGhost(c, r) {
-        ghost.replaceChildren();
-        faces(c, r).forEach((face) => el('polygon', { points: pts(face) }, ghost));
+        ghostCell = [c, r];
+        drawFaces(c, r, ghostPolys);
         ghost.classList.remove('on');
         void ghost.getBoundingClientRect(); // restart the fade
         ghost.classList.add('on');
@@ -520,7 +667,55 @@
         cancelHold();
         press = null;
       }
+
+      // Pointers that are down, so two fingers can pinch and twist.
+      const down = new Map();
+      // A one-pointer camera drag: { kind: 'pan' | 'turn', id, ox, oy }.
+      let drag = null;
+      // The last spot, spread and angle of two fingers.
+      let pinch = null;
+      let lastTap = null;
+      const TURN = 0.008; // radians per pixel of a turning drag
+      const clampS = (s) => Math.max(MIN_S, Math.min(MAX_S, s));
+      function pinchState() {
+        const [p, q] = down.values();
+        return {
+          x: (p.x + q.x) / 2,
+          y: (p.y + q.y) / 2,
+          d: Math.hypot(q.x - p.x, q.y - p.y),
+          t: Math.atan2(q.y - p.y, q.x - p.x),
+        };
+      }
       scene.addEventListener('pointerdown', (e) => {
+        if (e.isPrimary) {
+          down.clear();
+          pinch = null;
+          drag = null;
+        }
+        down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (down.size >= 2) {
+          if (!pinch) {
+            endPress();
+            drag = null;
+            pinch = pinchState();
+          }
+          return;
+        }
+        try {
+          scene.setPointerCapture(e.pointerId);
+        } catch {
+          // The pointer may already be gone.
+        }
+        if (e.button === 2 || (e.button === 0 && e.shiftKey)) {
+          e.preventDefault();
+          drag = { kind: 'turn', id: e.pointerId, ox: e.clientX, oy: e.clientY };
+          return;
+        }
+        if (e.button === 1) {
+          e.preventDefault();
+          drag = { kind: 'pan', id: e.pointerId };
+          return;
+        }
         if (e.button !== 0) return;
         endPress();
         const tile = e.target.closest('.tile')?.tile ?? null;
@@ -556,27 +751,163 @@
         }
       });
       scene.addEventListener('pointermove', (e) => {
+        const p = down.get(e.pointerId);
+        if (!p) return;
+        const fromX = p.x;
+        const fromY = p.y;
+        p.x = e.clientX;
+        p.y = e.clientY;
+
+        if (pinch) {
+          if (down.size < 2) return;
+          const now = pinchState();
+          const g = groundAt(cam, pinch.x, pinch.y);
+          if (pinch.d > 0 && now.d > 0) cam.s = clampS((cam.s * now.d) / pinch.d);
+          let dt = now.t - pinch.t;
+          if (dt > Math.PI) dt -= 2 * Math.PI;
+          if (dt < -Math.PI) dt += 2 * Math.PI;
+          cam.a += dt;
+          pinTo(cam, g, now.x, now.y);
+          pinch = now;
+          moved();
+          return;
+        }
+        if (drag && drag.id === e.pointerId) {
+          if (drag.kind === 'pan') panBy(cam, fromX, fromY, e.clientX, e.clientY);
+          else turnAt(cam, (e.clientX - fromX) * TURN, drag.ox, drag.oy);
+          moved();
+          return;
+        }
+
         if (!press || e.pointerId !== press.id || press.done) return;
         if (!press.moved) {
           if (Math.hypot(e.clientX - press.x, e.clientY - press.y) <= 10) return;
           press.moved = true;
           cancelHold();
+          if (!press.tile) {
+            // A drag that starts on empty space moves the view.
+            drag = { kind: 'pan', id: press.id };
+            panBy(cam, press.x, press.y, e.clientX, e.clientY);
+            press = null;
+            moved();
+            return;
+          }
         }
         // Touch events stay on the element where the touch started.
         const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('.tile')?.tile;
         if (under && under !== press.over) tap(under);
         press.over = under ?? null;
       });
-      scene.addEventListener('pointerup', (e) => {
+      function release(e) {
+        if (!down.delete(e.pointerId)) return;
+        if (pinch) {
+          if (down.size >= 2) pinch = pinchState();
+          else {
+            pinch = null;
+            // Carry on panning with the finger that's left.
+            const [rest] = down.keys();
+            if (rest !== undefined) drag = { kind: 'pan', id: rest };
+          }
+          return;
+        }
+        if (drag && drag.id === e.pointerId) {
+          drag = null;
+          return;
+        }
         if (!press || e.pointerId !== press.id) return;
-        if (!press.done && !press.moved && press.tile) tap(press.tile);
+        if (e.type === 'pointerup' && !press.done && !press.moved) {
+          if (press.tile) tap(press.tile);
+          else {
+            // Two quick taps on empty space put the view back.
+            const now = performance.now();
+            const twice =
+              lastTap &&
+              now - lastTap.t < 350 &&
+              Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
+            lastTap = twice ? null : { t: now, x: e.clientX, y: e.clientY };
+            if (twice) resetView();
+          }
+        }
         endPress();
-      });
-      scene.addEventListener('pointercancel', endPress);
+      }
+      scene.addEventListener('pointerup', release);
+      scene.addEventListener('pointercancel', release);
       scene.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      // Scroll or pinch a trackpad to zoom; hold shift or alt to turn instead.
+      let gesture = null;
+      scene.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? H() : 1;
+          if (e.shiftKey || e.altKey) {
+            // Shift turns a vertical wheel into a horizontal one on some systems.
+            const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+            turnAt(cam, Math.max(-100, Math.min(100, d * unit)) * 0.004, e.clientX, e.clientY);
+          } else {
+            if (gesture) return; // Safari's own pinch is on it
+            const d = Math.max(-100, Math.min(100, e.deltaY * unit));
+            zoomAt(cam, Math.exp(-d * (e.ctrlKey ? 0.01 : 0.002)), e.clientX, e.clientY);
+          }
+          moved();
+        },
+        { passive: false }
+      );
+      // Safari on a Mac pinches and twists through gesture events.
+      scene.addEventListener('gesturestart', (e) => {
+        e.preventDefault();
+        gesture = down.size ? null : { s: e.scale, r: e.rotation };
+      });
+      scene.addEventListener('gesturechange', (e) => {
+        e.preventDefault();
+        if (!gesture || down.size) return;
+        const x = e.clientX ?? W() / 2;
+        const y = e.clientY ?? H() / 2;
+        const g = groundAt(cam, x, y);
+        cam.s = clampS((cam.s * e.scale) / gesture.s);
+        cam.a += ((e.rotation - gesture.r) * Math.PI) / 180;
+        pinTo(cam, g, x, y);
+        gesture = { s: e.scale, r: e.rotation };
+        moved();
+      });
+      scene.addEventListener('gestureend', (e) => {
+        e.preventDefault();
+        gesture = null;
+      });
+
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') clearArcs();
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const cx = W() / 2;
+        const cy = H() / 2;
+        const STEP = 80;
+        const move = {
+          ArrowLeft: (c) => panBy(c, cx - STEP, cy, cx, cy),
+          ArrowRight: (c) => panBy(c, cx + STEP, cy, cx, cy),
+          ArrowUp: (c) => panBy(c, cx, cy - STEP, cx, cy),
+          ArrowDown: (c) => panBy(c, cx, cy + STEP, cx, cy),
+          '+': (c) => zoomAt(c, 1.25, cx, cy),
+          '=': (c) => zoomAt(c, 1.25, cx, cy),
+          '-': (c) => zoomAt(c, 0.8, cx, cy),
+          _: (c) => zoomAt(c, 0.8, cx, cy),
+          '[': (c) => turnAt(c, -Math.PI / 12, cx, cy),
+          q: (c) => turnAt(c, -Math.PI / 12, cx, cy),
+          ']': (c) => turnAt(c, Math.PI / 12, cx, cy),
+          e: (c) => turnAt(c, Math.PI / 12, cx, cy),
+        }[e.key];
+        if (move) {
+          e.preventDefault();
+          auto = false;
+          glide(move);
+        } else if (e.key === '0') {
+          e.preventDefault();
+          resetView();
+        }
       });
+
+      Object.assign(cam, fitView(0));
+      applyCamera();
     </script>
   </body>
 </html>
