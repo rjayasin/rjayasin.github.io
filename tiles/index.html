@@ -464,7 +464,6 @@
           // the arc's length) and the arc stays drawn; once dismissed, the
           // whole arc fades away where it is.
           a.path.setAttribute('d', arcPath(a));
-          const len = a.path.getTotalLength() || 1;
           const head = clamp01((now - a.start) / ARC_MS);
           const fade = a.out === null ? 0 : clamp01((now - a.out) / FADE_MS);
           if (head < 1 || (a.out !== null && fade < 1)) busy = true;
@@ -473,13 +472,12 @@
           a.path.setAttribute('stroke-dasharray', `${head.toFixed(4)} 2`);
           a.path.setAttribute('opacity', alpha.toFixed(3));
 
-          // The dash is measured along the curve's length, so place the spark
-          // by length too (the Bézier parameter would run ahead of the line).
-          // It stays on the target's centre while the arc is shown.
-          const tip = a.path.getPointAtLength(head * len);
-          a.spark.setAttribute('cx', tip.x.toFixed(2));
-          a.spark.setAttribute('cy', tip.y.toFixed(2));
-          a.spark.setAttribute('opacity', (1 - fade).toFixed(3));
+          // A dot marks where the arc starts, on the source tile's centre (all
+          // of a tile's arcs share it); the far end has none.
+          const start = a.path.getPointAtLength(0);
+          a.spark.setAttribute('cx', start.x.toFixed(2));
+          a.spark.setAttribute('cy', start.y.toFixed(2));
+          a.spark.setAttribute('opacity', alpha.toFixed(3));
           if (a.out !== null && fade >= 1) {
             a.path.remove();
             a.spark.remove();
