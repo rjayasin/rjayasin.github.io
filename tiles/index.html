@@ -222,8 +222,8 @@
         const v = amp * Math.exp(-4.2 * s) * Math.sin(9.5 * s);
         return v > 0 ? v : v * 0.3;
       }
-      function kick(tile, amp, delay = 0) {
-        tile.impulses.push({ start: performance.now() + delay, amp });
+      function kick(tile, amp) {
+        tile.impulses.push({ start: performance.now(), amp });
       }
 
       // Arcs are tall half-ellipses in 3D, standing upright on the line
@@ -257,7 +257,6 @@
             spark,
             start: performance.now(),
             dur: ARC_MS * (0.85 + 0.25 * order),
-            landed: false,
             out: null, // when the arc started retracting
           });
         });
@@ -357,12 +356,6 @@
           a.spark.setAttribute('cx', tip.x.toFixed(2));
           a.spark.setAttribute('cy', tip.y.toFixed(2));
           a.spark.setAttribute('opacity', (1 - o).toFixed(3));
-
-          if (!a.landed && head >= 0.999) {
-            a.landed = true;
-            kick(a.dst, 0.07);
-            busy = true;
-          }
           if (o >= 1) {
             a.path.remove();
             a.spark.remove();
