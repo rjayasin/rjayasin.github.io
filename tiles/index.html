@@ -273,11 +273,11 @@
       // is seen edge-on, so it projects to a vertical line.
       //
       // Arcs draw out from the tapped tile and then stay, until a different
-      // tile is tapped or the background is, when they retract into their
-      // target tiles.
-      // Every arc draws out (and retracts) over the same time, each at its own
-      // steady pace with no easing, so all of a tile's arcs land together.
+      // tile is tapped or the background is, when they fade away in place.
+      // Every arc draws out over the same time, each at its own steady pace
+      // with no easing, so all of a tile's arcs land together.
       const ARC_MS = 580;
+      const FADE_MS = 400;
       const arcs = [];
       let source = null; // the tile whose arcs are showing
       function launchArc(src, dst) {
@@ -287,7 +287,7 @@
           path: el('path', { class: 'arc', pathLength: 1 }, arcsLayer),
           spark: el('circle', { class: 'spark', r: 4.5 }, arcsLayer),
           start: performance.now(),
-          out: null, // when the arc started retracting
+          out: null, // when the arc started fading away
         });
       }
       // Arcs only reach the tiles in the 8 cells around the source.
@@ -459,19 +459,18 @@
 
         for (let k = arcs.length - 1; k >= 0; k--) {
           const a = arcs[k];
-          // The head runs out to the target at a steady pace and the arc stays
-          // drawn; once dismissed, the tail follows it in the same way and the
-          // arc retracts. Both are fractions of the arc's length.
+          // The head runs out to the target at a steady pace (a fraction of
+          // the arc's length) and the arc stays drawn; once dismissed, the
+          // whole arc fades away where it is.
           a.path.setAttribute('d', arcPath(a));
           const len = a.path.getTotalLength() || 1;
           const head = clamp01((now - a.start) / ARC_MS);
-          const tail = a.out === null ? 0 : Math.min(head, clamp01((now - a.out) / ARC_MS));
-          if (head < 1 || (a.out !== null && tail < 1)) busy = true;
+          const fade = a.out === null ? 0 : clamp01((now - a.out) / FADE_MS);
+          if (head < 1 || (a.out !== null && fade < 1)) busy = true;
 
-          const visible = Math.max(0, head - tail);
-          a.path.setAttribute('stroke-dasharray', `${visible.toFixed(4)} 2`);
-          a.path.setAttribute('stroke-dashoffset', (-tail).toFixed(4));
-          a.path.setAttribute('opacity', visible > 0.0005 ? 1 : 0);
+          const alpha = head > 0.0005 ? 1 - fade : 0;
+          a.path.setAttribute('stroke-dasharray', `${head.toFixed(4)} 2`);
+          a.path.setAttribute('opacity', alpha.toFixed(3));
 
           // The dash is measured along the curve's length, so place the spark
           // by length too (the Bézier parameter would run ahead of the line).
@@ -479,8 +478,8 @@
           const tip = a.path.getPointAtLength(head * len);
           a.spark.setAttribute('cx', tip.x.toFixed(2));
           a.spark.setAttribute('cy', tip.y.toFixed(2));
-          a.spark.setAttribute('opacity', (1 - tail).toFixed(3));
-          if (a.out !== null && tail >= 1) {
+          a.spark.setAttribute('opacity', (1 - fade).toFixed(3));
+          if (a.out !== null && fade >= 1) {
             a.path.remove();
             a.spark.remove();
             arcs.splice(k, 1);
@@ -553,7 +552,7 @@
         wake();
       }
 
-      // Removing a tile retracts every arc to or from it, lifts it away, and
+      // Removing a tile fades out every arc to or from it, lifts it away, and
       // refits the view. The last tile stays, since new tiles are placed next
       // to existing ones.
       const LEAVE_MS = 360;
