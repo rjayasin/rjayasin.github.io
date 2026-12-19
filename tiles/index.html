@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ruvan / tiles</title>
+    <link rel="icon" id="favicon" />
+    <link rel="stylesheet" href="/common.css" />
+    <style>
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+      }
+      body {
+        --face: #ffffff;
+        --line: #111111;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      body.dark {
+        --face: #111111;
+        --line: #f2f2f2;
+      }
+      @media (prefers-color-scheme: dark) {
+        body:not(.light) {
+          --face: #111111;
+          --line: #f2f2f2;
+        }
+      }
+      #stage {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #scene {
+        display: block;
+        width: min(88vw, 78vh, 640px);
+        height: auto;
+        overflow: visible;
+        touch-action: manipulation;
+      }
+      .tile {
+        cursor: pointer;
+        outline: none;
+      }
+      /* Line art only: every face is filled with the page colour (so a
+         nearer tile hides the edges behind it) and drawn as an outline. */
+      .tile .face {
+        fill: var(--face);
+        stroke: var(--line);
+        stroke-width: 1.5;
+        stroke-linejoin: round;
+        transition:
+          fill 0.2s ease,
+          stroke 0.2s ease,
+          stroke-width 0.2s ease;
+      }
+      @media (hover: hover) {
+        .tile:hover .face {
+          stroke-width: 2.25;
+        }
+      }
+      .tile:focus-visible .face {
+        stroke-width: 2.25;
+      }
+      .tile .ripple {
+        fill: none;
+        stroke: var(--line);
+        stroke-width: 1.25;
+        pointer-events: none;
+      }
+      .arc {
+        fill: none;
+        stroke: var(--line);
+        stroke-width: 4;
+        stroke-linecap: round;
+        pointer-events: none;
+      }
+      .spark {
+        fill: var(--line);
+        pointer-events: none;
+      }
+      #hint {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 24px;
+        text-align: center;
+        font-family: monospace;
+        font-size: 12px;
+        letter-spacing: 0.05em;
+        color: #888;
+        pointer-events: none;
+        transition: opacity 0.6s ease;
+      }
+      #hint.gone {
+        opacity: 0;
+      }
+    </style>
+    <script src="/common.js"></script>
+  </head>
+  <body>
+    <div id="stage">
+      <svg id="scene" viewBox="-230 -170 460 330" role="group" aria-label="Four isometric tiles">
+        <g id="tiles"></g>
+        <g id="arcs"></g>
+      </svg>
+    </div>
+    <div id="hint">tap a tile</div>
+    <script>
+      Common.paintFavicon({ glyph: '◆', fontSize: 44, transparent: true });
+      Common.initDarkMode();
+      Common.initSitemapShortcut();
+      window.addEventListener('darkmodechange', () =>
+        Common.paintFavicon({ glyph: '◆', fontSize: 44, transparent: true })
+      );
+
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // Ground-plane geometry, in tile units. Tiles sit in a 2x2 grid with a
+      // small gap; the grid is centred on the origin.
+      const SIZE = 1;
+      const GAP = 0.1;
+      const THICK = 0.16;
+      const SPAN = 2 * SIZE + GAP;
+
+      // True isometric projection: ground x runs down-right, ground y runs
+      // down-left, and height goes straight up the screen.
+      const U = 112;
+      const COS = Math.cos(Math.PI / 6);
+      const SIN = Math.sin(Math.PI / 6);
+      const ZS = 0.82;
+      function project(x, y, z) {
+        return [(x - y) * COS * U, (x + y) * SIN * U - z * ZS * U];
+      }
+      function pts(list) {
+        return list.map((p) => p.map((n) => n.toFixed(2)).join(',')).join(' ');
+      }
+      function el(name, attrs, parent) {
+        const node = document.createElementNS(SVG_NS, name);
+        for (const k in attrs) node.setAttribute(k, attrs[k]);
+        if (parent) parent.appendChild(node);
+        return node;
+      }
+
+      const tilesLayer = document.getElementById('tiles');
+      const arcsLayer = document.getElementById('arcs');
+
+      // Back-to-front draw order (by x + y) keeps nearer tiles over farther ones.
+      const cells = [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+      ];
+      const tiles = cells.map(([c, r], i) => {
+        const x0 = c * (SIZE + GAP) - SPAN / 2;
+        const y0 = r * (SIZE + GAP) - SPAN / 2;
+        const x1 = x0 + SIZE;
+        const y1 = y0 + SIZE;
+        const cx = (x0 + x1) / 2;
+        const cy = (y0 + y1) / 2;
+
+        const g = el(
+          'g',
+          { class: 'tile', tabindex: 0, role: 'button', 'aria-label': `tile ${i + 1}` },
+          tilesLayer
+        );
+        el(
+          'polygon',
+          {
+            class: 'face',
+            points: pts([
+              project(x0, y1, THICK),
+              project(x1, y1, THICK),
+              project(x1, y1, 0),
+              project(x0, y1, 0),
+            ]),
+          },
+          g
+        );
+        el(
+          'polygon',
+          {
+            class: 'face',
+            points: pts([
+              project(x1, y0, THICK),
+              project(x1, y1, THICK),
+              project(x1, y1, 0),
+              project(x1, y0, 0),
+            ]),
+          },
+          g
+        );
+        el(
+          'polygon',
+          {
+            class: 'face',
+            points: pts([
+              project(x0, y0, THICK),
+              project(x1, y0, THICK),
+              project(x1, y1, THICK),
+              project(x0, y1, THICK),
+            ]),
+          },
+          g
+        );
+        const ripples = el('g', {}, g);
+
+        return { i, cx, cy, g, ripples, impulses: [], lift: 0 };
+      });
+
+      // ---- Motion -------------------------------------------------------------
+
+      // A tile's height is the sum of every bounce still ringing on it, so a
+      // second tap mid-bounce adds to the motion instead of snapping it.
+      const BOUNCE_MS = 1100;
+      function bounceShape(t, amp) {
+        // A damped spring: a quick rise, a small hop, and a settle. sin(...)
+        // starts at 0 so the motion begins smoothly; the dips below rest are
+        // flattened so the tile only presses slightly into the ground.
+        if (t < 0 || t > 1) return 0;
+        const s = (t * BOUNCE_MS) / 1000;
+        const v = amp * Math.exp(-4.2 * s) * Math.sin(9.5 * s);
+        return v > 0 ? v : v * 0.3;
+      }
+      function kick(tile, amp, delay = 0) {
+        tile.impulses.push({ start: performance.now() + delay, amp });
+      }
+
+      function addRipple(tile, strong) {
+        const inset = 0.5;
+        const diamond = (k) => {
+          const h = (SIZE / 2) * k;
+          return pts([
+            project(tile.cx - h, tile.cy - h, THICK),
+            project(tile.cx + h, tile.cy - h, THICK),
+            project(tile.cx + h, tile.cy + h, THICK),
+            project(tile.cx - h, tile.cy + h, THICK),
+          ]);
+        };
+        const node = el('polygon', { class: 'ripple', points: diamond(inset) }, tile.ripples);
+        ripples.push({
+          node,
+          diamond,
+          start: performance.now(),
+          dur: strong ? 700 : 560,
+          from: strong ? 0.15 : 0.25,
+          to: 0.92,
+          peak: strong ? 0.9 : 0.6,
+        });
+      }
+      const ripples = [];
+
+      // Arcs are cubic Béziers built in 3D (leaving and landing straight up
+      // and down, and bowed to one side for the diagonal tile, which sits
+      // straight above or below on screen so a plain arch would collapse into
+      // a line), then projected. The projection is affine, so projecting the control points
+      // gives the exact projected curve.
+      const ARC_MS = 620;
+      const arcs = [];
+      function launchArcs(src) {
+        tiles.forEach((dst) => {
+          if (dst === src) return;
+          const dx = dst.cx - src.cx;
+          const dy = dst.cy - src.cy;
+          const dist = Math.hypot(dx, dy);
+          const order = dist / (SIZE + GAP); // 1 for neighbours, ~1.41 for the diagonal
+          const path = el('path', { class: 'arc', pathLength: 1 }, arcsLayer);
+          const spark = el('circle', { class: 'spark', r: 4.5 }, arcsLayer);
+          arcs.push({
+            src,
+            dst,
+            dx,
+            dy,
+            dist,
+            path,
+            spark,
+            start: performance.now() + 70 + (order - 1) * 110,
+            dur: ARC_MS * (0.85 + 0.25 * order),
+            landed: false,
+          });
+        });
+      }
+
+      function arcGeometry(a) {
+        const h0 = THICK + a.src.lift;
+        const h1 = THICK + a.dst.lift;
+        const ux = a.dx / a.dist;
+        const uy = a.dy / a.dist;
+        // Perpendicular on the ground (rotated a quarter turn clockwise on screen).
+        const px = uy;
+        const py = -ux;
+        // Bow sideways only as much as the arc runs up/down the screen: arcs
+        // to the neighbours stay upright, the diagonal swings out to the side.
+        const screenX = Math.abs(ux - uy) * COS;
+        const screenLen = Math.hypot((ux - uy) * COS, (ux + uy) * SIN);
+        const vertical = 1 - screenX / screenLen;
+        const bow = 0.62 * vertical * a.dist;
+        const rise = 0.42 + 0.4 * a.dist - 0.35 * vertical;
+        const p0 = [a.src.cx, a.src.cy, h0];
+        const p3 = [a.dst.cx, a.dst.cy, h1];
+        const p1 = [a.src.cx + px * bow, a.src.cy + py * bow, h0 + rise];
+        const p2 = [a.dst.cx + px * bow, a.dst.cy + py * bow, h1 + rise];
+        const [a0, a1, a2, a3] = [p0, p1, p2, p3].map((p) => project(p[0], p[1], p[2]));
+        return { pts: [a0, a1, a2, a3] };
+      }
+      const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+      const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+      const clamp01 = (t) => Math.max(0, Math.min(1, t));
+
+      // ---- Frame loop ---------------------------------------------------------
+
+      let running = false;
+      function frame(now) {
+        let busy = false;
+
+        tiles.forEach((tile) => {
+          let lift = 0;
+          tile.impulses = tile.impulses.filter((imp) => {
+            const t = (now - imp.start) / BOUNCE_MS;
+            if (t > 1) return false;
+            lift += bounceShape(t, imp.amp);
+            return true;
+          });
+          if (tile.impulses.length) busy = true;
+          tile.lift = lift;
+          const [, sy] = project(0, 0, lift);
+          tile.g.setAttribute('transform', `translate(0 ${sy.toFixed(2)})`);
+        });
+
+        for (let k = arcs.length - 1; k >= 0; k--) {
+          const a = arcs[k];
+          busy = true;
+          const t = (now - a.start) / a.dur;
+          if (t < 0) {
+            a.path.setAttribute('opacity', 0);
+            a.spark.setAttribute('opacity', 0);
+            continue;
+          }
+          // The head races out to the target; the tail follows a beat later so
+          // the line draws itself and then retracts into the target tile.
+          const head = easeInOut(clamp01(t / 0.62));
+          const tail = easeInOut(clamp01((t - 0.3) / 0.7));
+          const geo = arcGeometry(a);
+          const [p0, p1, p2, p3] = geo.pts;
+          a.path.setAttribute(
+            'd',
+            `M${p0[0].toFixed(2)} ${p0[1].toFixed(2)}C${p1[0].toFixed(2)} ${p1[1].toFixed(2)} ${p2[0].toFixed(2)} ${p2[1].toFixed(2)} ${p3[0].toFixed(2)} ${p3[1].toFixed(2)}`
+          );
+          const visible = Math.max(0, head - tail);
+          a.path.setAttribute('stroke-dasharray', `${visible.toFixed(4)} 2`);
+          a.path.setAttribute('stroke-dashoffset', (-tail).toFixed(4));
+          a.path.setAttribute('opacity', visible > 0.0005 ? 1 : 0);
+
+          // The dash is measured along the curve's length, so place the spark
+          // by length too (the Bézier parameter would run ahead of the line).
+          const tip = a.path.getPointAtLength(head * a.path.getTotalLength());
+          a.spark.setAttribute('cx', tip.x.toFixed(2));
+          a.spark.setAttribute('cy', tip.y.toFixed(2));
+          a.spark.setAttribute('opacity', (1 - clamp01((t - 0.62) / 0.25)).toFixed(3));
+
+          if (!a.landed && head >= 0.999) {
+            a.landed = true;
+            kick(a.dst, 0.07);
+            addRipple(a.dst, false);
+          }
+          if (t >= 1) {
+            a.path.remove();
+            a.spark.remove();
+            arcs.splice(k, 1);
+          }
+        }
+
+        for (let k = ripples.length - 1; k >= 0; k--) {
+          const r = ripples[k];
+          busy = true;
+          const t = clamp01((now - r.start) / r.dur);
+          const scale = r.from + (r.to - r.from) * easeOut(t);
+          r.node.setAttribute('points', r.diamond(scale));
+          r.node.setAttribute('opacity', (r.peak * (1 - t)).toFixed(3));
+          if (t >= 1) {
+            r.node.remove();
+            ripples.splice(k, 1);
+          }
+        }
+
+        if (busy) requestAnimationFrame(frame);
+        else running = false;
+      }
+      function wake() {
+        if (!running) {
+          running = true;
+          requestAnimationFrame(frame);
+        }
+      }
+
+      // ---- Input --------------------------------------------------------------
+
+      const hint = document.getElementById('hint');
+      function tap(tile) {
+        hint.classList.add('gone');
+        kick(tile, reduceMotion ? 0.06 : 0.2);
+        addRipple(tile, true);
+        launchArcs(tile);
+        wake();
+      }
+      tiles.forEach((tile) => {
+        tile.g.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          tap(tile);
+        });
+        tile.g.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            tap(tile);
+          }
+        });
+      });
+    </script>
+  </body>
+</html>
