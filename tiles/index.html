@@ -68,12 +68,6 @@
       .tile:focus-visible .face {
         stroke-width: 2.25;
       }
-      .tile .ripple {
-        fill: none;
-        stroke: var(--line);
-        stroke-width: 1.25;
-        pointer-events: none;
-      }
       .arc {
         fill: none;
         stroke: var(--line);
@@ -211,9 +205,7 @@
           },
           g
         );
-        const ripples = el('g', {}, g);
-
-        return { i, cx, cy, g, ripples, impulses: [], lift: 0 };
+        return { i, cx, cy, g, impulses: [], lift: 0 };
       });
 
       // ---- Motion -------------------------------------------------------------
@@ -233,30 +225,6 @@
       function kick(tile, amp, delay = 0) {
         tile.impulses.push({ start: performance.now() + delay, amp });
       }
-
-      function addRipple(tile, strong) {
-        const inset = 0.5;
-        const diamond = (k) => {
-          const h = (SIZE / 2) * k;
-          return pts([
-            project(tile.cx - h, tile.cy - h, THICK),
-            project(tile.cx + h, tile.cy - h, THICK),
-            project(tile.cx + h, tile.cy + h, THICK),
-            project(tile.cx - h, tile.cy + h, THICK),
-          ]);
-        };
-        const node = el('polygon', { class: 'ripple', points: diamond(inset) }, tile.ripples);
-        ripples.push({
-          node,
-          diamond,
-          start: performance.now(),
-          dur: strong ? 700 : 560,
-          from: strong ? 0.15 : 0.25,
-          to: 0.92,
-          peak: strong ? 0.9 : 0.6,
-        });
-      }
-      const ripples = [];
 
       // Arcs are tall half-ellipses in 3D, standing upright on the line
       // between two tile centres, then projected, so they read isometrically.
@@ -341,7 +309,6 @@
         const f = ([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`;
         return `M${f(pts[0])}C${f(pts[1])} ${f(pts[2])} ${f(pts[3])}C${f(pts[4])} ${f(pts[5])} ${f(pts[6])}`;
       }
-      const easeOut = (t) => 1 - Math.pow(1 - t, 3);
       const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
       const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
       const clamp01 = (t) => Math.max(0, Math.min(1, t));
@@ -394,26 +361,12 @@
           if (!a.landed && head >= 0.999) {
             a.landed = true;
             kick(a.dst, 0.07);
-            addRipple(a.dst, false);
             busy = true;
           }
           if (o >= 1) {
             a.path.remove();
             a.spark.remove();
             arcs.splice(k, 1);
-          }
-        }
-
-        for (let k = ripples.length - 1; k >= 0; k--) {
-          const r = ripples[k];
-          busy = true;
-          const t = clamp01((now - r.start) / r.dur);
-          const scale = r.from + (r.to - r.from) * easeOut(t);
-          r.node.setAttribute('points', r.diamond(scale));
-          r.node.setAttribute('opacity', (r.peak * (1 - t)).toFixed(3));
-          if (t >= 1) {
-            r.node.remove();
-            ripples.splice(k, 1);
           }
         }
 
@@ -433,7 +386,6 @@
       function tap(tile) {
         hint.classList.add('gone');
         kick(tile, reduceMotion ? 0.06 : 0.2);
-        addRipple(tile, true);
         // Tapping the tile whose arcs are already showing just bounces it.
         if (tile !== source) {
           dismissArcs();
