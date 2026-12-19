@@ -397,9 +397,10 @@ window.Common = window.Common || {};
   }
 
   // A <dialog class="help-modal"> explaining the page: opens on the first
-  // visit to each page, then toggles from `buttonEl` or the "h" / "?" keys.
-  // Elements inside it marked data-close close it, as does a backdrop click.
-  function initHelpModal({ dialogEl, buttonEl }) {
+  // visit to each page (unless `openFirst` is false), then toggles from
+  // `buttonEl` or the "h" / "?" keys. Elements inside it marked data-close
+  // close it, as does a backdrop click.
+  function initHelpModal({ dialogEl, buttonEl, openFirst = true }) {
     const seenKey = 'help-seen:' + location.pathname;
     const open = () => dialogEl.open || dialogEl.showModal();
     const toggle = () => (dialogEl.open ? dialogEl.close() : open());
@@ -423,7 +424,7 @@ window.Common = window.Common || {};
         toggle();
       }
     });
-    if (!localStorage.getItem(seenKey)) open();
+    if (openFirst && !localStorage.getItem(seenKey)) open();
     return { open, toggle };
   }
 
