@@ -123,10 +123,10 @@
       const SVG_NS = 'http://www.w3.org/2000/svg';
       const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-      // Ground-plane geometry, in tile units. Tiles sit in a 2x2 grid with a
-      // small gap; the grid is centred on the origin.
+      // Ground-plane geometry, in tile units. Tiles sit edge to edge in a 2x2
+      // grid with no gap between them; the grid is centred on the origin.
       const SIZE = 1;
-      const GAP = 0.1;
+      const GAP = 0;
       const THICK = 0.16;
       const SPAN = 2 * SIZE + GAP;
 
