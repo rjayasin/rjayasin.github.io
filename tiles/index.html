@@ -93,22 +93,47 @@
         position: fixed;
         left: 0;
         right: 0;
-        bottom: 24px;
+        bottom: 12px;
         text-align: center;
-        font-family: monospace;
+        font-family:
+          ui-monospace,
+          SFMono-Regular,
+          SF Mono,
+          Menlo,
+          Consolas,
+          Liberation Mono,
+          monospace;
         font-size: 12px;
-        letter-spacing: 0.05em;
         color: #888;
-        pointer-events: none;
-        transition: opacity 0.6s ease;
+        transition: opacity 0.4s ease;
+        z-index: 3;
       }
-      #hint .more {
+      #hint-inner {
         display: inline-block;
-        margin-top: 6px;
-        opacity: 0.75;
+        padding: 6px 10px;
+        border-radius: 6px;
+        background: var(--face);
       }
-      #hint.gone {
+      #hint.hidden {
         opacity: 0;
+        pointer-events: none;
+      }
+      #hint .hint-btn {
+        cursor: pointer;
+        text-decoration: underline;
+        text-decoration-style: dotted;
+        text-underline-offset: 2px;
+      }
+      #hint .hint-btn:hover {
+        color: var(--line);
+      }
+      #hint-zone {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 60px;
+        z-index: 2;
       }
     </style>
     <script src="/common.js"></script>
@@ -120,12 +145,52 @@
       <g id="arcs"></g>
     </svg>
     <div id="hint">
-      tap a tile · hold empty space to add one · hold a tile to remove it<br />
-      <span class="more"
-        >drag to pan · scroll or pinch to zoom · right-drag or twist to turn · double-tap to
-        reset</span
+      <span id="hint-inner"
+        ><span class="hint-btn" id="hb-help"><b>h</b> help</span></span
       >
     </div>
+    <div id="hint-zone"></div>
+    <dialog class="help-modal" id="help" aria-labelledby="help-title">
+      <div class="help-modal-inner">
+        <h2 id="help-title">tiles</h2>
+        <p>Tap a tile to bounce it and send arcs to its neighbours.</p>
+        <dl>
+          <dt>tap a tile</dt>
+          <dd>bounce it, and turn its arcs on or off</dd>
+          <dt>drag over tiles</dt>
+          <dd>tap each one you pass</dd>
+          <dt>hold empty space</dt>
+          <dd>add a tile there</dd>
+          <dt>hold a tile</dt>
+          <dd>remove it</dd>
+          <dt>drag empty space</dt>
+          <dd>pan</dd>
+          <dt>scroll / pinch</dt>
+          <dd>zoom</dd>
+          <dt>right-drag / twist</dt>
+          <dd>turn the view (or shift-drag, shift-scroll)</dd>
+          <dt>double-tap</dt>
+          <dd>fit the tiles back in view</dd>
+          <dt><b>←</b> <b>→</b> <b>↑</b> <b>↓</b></dt>
+          <dd>pan</dd>
+          <dt><b>+</b> / <b>−</b></dt>
+          <dd>zoom</dd>
+          <dt><b>[</b> <b>]</b> or <b>q</b> <b>e</b></dt>
+          <dd>turn</dd>
+          <dt><b>0</b></dt>
+          <dd>reset the view</dd>
+          <dt><b>esc</b></dt>
+          <dd>clear the arcs</dd>
+          <dt><b>1</b></dt>
+          <dd>dark / light</dd>
+          <dt><b>s</b></dt>
+          <dd>sitemap</dd>
+          <dt><b>h</b></dt>
+          <dd>show this again</dd>
+        </dl>
+        <button type="button" data-close>got it</button>
+      </div>
+    </dialog>
     <script>
       Common.paintFavicon({ glyph: '◆', fontSize: 44, transparent: true });
       Common.initDarkMode();
@@ -585,14 +650,20 @@
         }
       }
 
-      const hint = document.getElementById('hint');
-      let hintTimer = 0;
-      function retireHint(delay) {
-        clearTimeout(hintTimer);
-        hintTimer = setTimeout(() => hint.classList.add('gone'), delay);
-      }
+      // A help button at the bottom fades after a few seconds and comes back
+      // when the bottom of the screen is touched or hovered.
+      Common.initHintBar({
+        hintEl: document.getElementById('hint'),
+        hintZoneEl: document.getElementById('hint-zone'),
+        hideDelay: 3000,
+      });
+      const help = document.getElementById('help');
+      Common.initHelpModal({
+        dialogEl: help,
+        buttonEl: document.getElementById('hb-help'),
+        openFirst: false,
+      });
       function tap(tile) {
-        retireHint(4000);
         kick(tile, reduceMotion ? 0.05 : 0.2);
         if (active.has(tile)) {
           dismissArcs((a) => a.src === tile);
@@ -618,7 +689,6 @@
       }
       function place(c, r) {
         const tile = addTile(c, r, true);
-        retireHint(0);
         refit();
         active.forEach((src) => {
           if (adjacent(src, tile)) launchArc(src, tile);
@@ -643,7 +713,6 @@
         tile.impulses = [];
         tile.leave = now;
         leaving.push(tile);
-        retireHint(0);
         refit();
         wake();
       }
@@ -877,6 +946,7 @@
       });
 
       document.addEventListener('keydown', (e) => {
+        if (help.open) return;
         if (e.key === 'Escape') clearArcs();
         if (e.metaKey || e.ctrlKey || e.altKey) return;
         const cx = W() / 2;
