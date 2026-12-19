@@ -579,9 +579,9 @@
       // A quick tap on a tile taps it (on release); a long press removes it,
       // fading it while held. Off the tiles, a long press on any empty cell
       // places a new tile there, with a dashed outline fading in while held.
-      // Moving cancels either and starts a drag instead: each tile the finger
-      // or cursor passes over turns its arcs on (never off), so a drag paints
-      // arcs across the tiles.
+      // Moving cancels either and starts a drag instead: each time the finger
+      // or cursor moves onto a tile, that tile is tapped, toggling its arcs on
+      // or off. Staying on a tile doesn't toggle it again.
       const HOLD_MS = 450;
       let press = null;
       function showGhost(c, r) {
@@ -605,7 +605,15 @@
         if (e.button !== 0) return;
         endPress();
         const tile = e.target.closest('.tile')?.tile ?? null;
-        press = { id: e.pointerId, x: e.clientX, y: e.clientY, tile, done: false, timer: 0 };
+        press = {
+          id: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          tile,
+          done: false,
+          timer: 0,
+          over: null, // the tile a drag is currently over
+        };
         const mine = press;
         if (tile) {
           e.preventDefault();
@@ -638,7 +646,8 @@
         // A touch keeps sending its events to where it started, so look up
         // what is under the point rather than trusting the event's target.
         const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('.tile')?.tile;
-        if (under && !active.has(under)) tap(under);
+        if (under && under !== press.over) tap(under);
+        press.over = under ?? null;
       });
       scene.addEventListener('pointerup', (e) => {
         if (!press || e.pointerId !== press.id) return;
