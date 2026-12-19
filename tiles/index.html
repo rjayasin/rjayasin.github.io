@@ -263,8 +263,14 @@
       // The diagonal pair that sits straight above/below each other on screen
       // would project an upright semicircle to a flat vertical line, so that
       // one leans over to the right instead.
+      //
+      // Arcs draw out from the tapped tile and then stay, until a different
+      // tile is tapped or the background is, when they retract into their
+      // target tiles.
       const ARC_MS = 620;
+      const OUT_MS = 380;
       const arcs = [];
+      let source = null; // the tile whose arcs are showing
       function launchArcs(src) {
         tiles.forEach((dst) => {
           if (dst === src) return;
@@ -285,8 +291,17 @@
             start: performance.now() + 70 + (order - 1) * 110,
             dur: ARC_MS * (0.85 + 0.25 * order),
             landed: false,
+            out: null, // when the arc started retracting
           });
         });
+      }
+
+      function dismissArcs() {
+        const now = performance.now();
+        arcs.forEach((a) => {
+          if (a.out === null) a.out = now;
+        });
+        source = null;
       }
 
       const LEAN = (50 * Math.PI) / 180;
@@ -299,11 +314,13 @@
         const r = Math.hypot(...D) / 2;
         const u = D.map((n) => n / (2 * r));
 
-        // The semicircle's plane: the diameter plus "up", leaned toward the
-        // screen's right by however much the diameter runs up/down the screen.
+        // The semicircle's plane: the diameter plus "up". Only the diagonal
+        // that runs straight up/down the screen leans (to the right); every
+        // other arc stands upright, so the arcs to the left and right tiles
+        // mirror each other when the top or bottom tile is tapped.
         const [sx, sy] = project(D[0], D[1], 0);
-        const vertical = 1 - Math.abs(sx) / Math.hypot(sx, sy);
-        const theta = LEAN * vertical;
+        const vertical = Math.abs(sy) > 2 * Math.abs(sx);
+        const theta = vertical ? LEAN : 0;
         let px = u[1];
         let py = -u[0];
         if (px - py < 0) {
@@ -360,17 +377,20 @@
 
         for (let k = arcs.length - 1; k >= 0; k--) {
           const a = arcs[k];
-          busy = true;
           const t = (now - a.start) / a.dur;
           if (t < 0) {
+            busy = true;
             a.path.setAttribute('opacity', 0);
             a.spark.setAttribute('opacity', 0);
             continue;
           }
-          // The head races out to the target; the tail follows a beat later so
-          // the line draws itself and then retracts into the target tile.
+          // The head races out to the target and the arc stays drawn; once
+          // dismissed, the tail follows it in and the arc retracts.
           const head = easeInOut(clamp01(t / 0.62));
-          const tail = easeInOut(clamp01((t - 0.3) / 0.7));
+          const o = a.out === null ? 0 : clamp01((now - a.out) / OUT_MS);
+          const tail = easeInOut(o) * head;
+          if (head < 1 || (a.out !== null && o < 1)) busy = true;
+
           a.path.setAttribute('d', arcPath(a));
           const visible = Math.max(0, head - tail);
           a.path.setAttribute('stroke-dasharray', `${visible.toFixed(4)} 2`);
@@ -379,17 +399,19 @@
 
           // The dash is measured along the curve's length, so place the spark
           // by length too (the Bézier parameter would run ahead of the line).
+          // It stays on the target's centre while the arc is shown.
           const tip = a.path.getPointAtLength(head * a.path.getTotalLength());
           a.spark.setAttribute('cx', tip.x.toFixed(2));
           a.spark.setAttribute('cy', tip.y.toFixed(2));
-          a.spark.setAttribute('opacity', (1 - clamp01((t - 0.62) / 0.25)).toFixed(3));
+          a.spark.setAttribute('opacity', (1 - o).toFixed(3));
 
           if (!a.landed && head >= 0.999) {
             a.landed = true;
             kick(a.dst, 0.07);
             addRipple(a.dst, false);
+            busy = true;
           }
-          if (t >= 1) {
+          if (o >= 1) {
             a.path.remove();
             a.spark.remove();
             arcs.splice(k, 1);
@@ -426,9 +448,27 @@
         hint.classList.add('gone');
         kick(tile, reduceMotion ? 0.06 : 0.2);
         addRipple(tile, true);
-        launchArcs(tile);
+        // Tapping the tile whose arcs are already showing just bounces it.
+        if (tile !== source) {
+          dismissArcs();
+          launchArcs(tile);
+          source = tile;
+        }
         wake();
       }
+      function clearArcs() {
+        if (!arcs.length) return;
+        dismissArcs();
+        wake();
+      }
+      // A tap anywhere off the tiles (or Escape) clears the arcs.
+      document.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || e.target.closest('.tile')) return;
+        clearArcs();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') clearArcs();
+      });
       tiles.forEach((tile) => {
         tile.g.addEventListener('pointerdown', (e) => {
           if (e.button !== 0) return;
