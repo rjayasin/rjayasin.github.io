@@ -582,7 +582,10 @@
       // A quick tap on a tile taps it (on release); a long press removes it,
       // fading it while held. Off the tiles, a quick tap clears the arcs and a
       // long press on an empty cell beside the tiles places a new tile there,
-      // with a dashed outline fading in while held. Moving cancels either.
+      // with a dashed outline fading in while held. Moving cancels either and
+      // starts a drag instead: whichever tile is under the finger or cursor
+      // is tapped as the drag passes over it, so a drag paints arcs across
+      // the tiles.
       const HOLD_MS = 450;
       let press = null;
       function showGhost(c, r) {
@@ -630,12 +633,16 @@
         }
       });
       scene.addEventListener('pointermove', (e) => {
-        if (press && e.pointerId === press.id && !press.done && !press.moved) {
-          if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) {
-            press.moved = true;
-            cancelHold();
-          }
+        if (!press || e.pointerId !== press.id || press.done) return;
+        if (!press.moved) {
+          if (Math.hypot(e.clientX - press.x, e.clientY - press.y) <= 10) return;
+          press.moved = true;
+          cancelHold();
         }
+        // A touch keeps sending its events to where it started, so look up
+        // what is under the point rather than trusting the event's target.
+        const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('.tile')?.tile;
+        if (under && under !== source) tap(under);
       });
       scene.addEventListener('pointerup', (e) => {
         if (!press || e.pointerId !== press.id) return;
