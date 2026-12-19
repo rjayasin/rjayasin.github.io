@@ -275,9 +275,9 @@
       // Arcs draw out from the tapped tile and then stay, until a different
       // tile is tapped or the background is, when they retract into their
       // target tiles.
-      // Arcs draw out, and retract, at one constant speed along their length
-      // (in scene units per millisecond), so longer arcs simply take longer.
-      const ARC_SPEED = 0.32;
+      // Every arc draws out (and retracts) over the same time, each at its own
+      // steady pace with no easing, so all of a tile's arcs land together.
+      const ARC_MS = 580;
       const arcs = [];
       let source = null; // the tile whose arcs are showing
       function launchArc(src, dst) {
@@ -459,14 +459,13 @@
 
         for (let k = arcs.length - 1; k >= 0; k--) {
           const a = arcs[k];
-          // The head runs out to the target at a constant speed and the arc
-          // stays drawn; once dismissed, the tail follows it in at the same
-          // speed and the arc retracts. Both are fractions of the length.
+          // The head runs out to the target at a steady pace and the arc stays
+          // drawn; once dismissed, the tail follows it in the same way and the
+          // arc retracts. Both are fractions of the arc's length.
           a.path.setAttribute('d', arcPath(a));
           const len = a.path.getTotalLength() || 1;
-          const head = clamp01(((now - a.start) * ARC_SPEED) / len);
-          const tail =
-            a.out === null ? 0 : Math.min(head, clamp01(((now - a.out) * ARC_SPEED) / len));
+          const head = clamp01((now - a.start) / ARC_MS);
+          const tail = a.out === null ? 0 : Math.min(head, clamp01((now - a.out) / ARC_MS));
           if (head < 1 || (a.out !== null && tail < 1)) busy = true;
 
           const visible = Math.max(0, head - tail);
