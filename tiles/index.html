@@ -65,6 +65,12 @@
       .tile:focus-visible .face {
         stroke-width: 2.25;
       }
+      /* A tile held down fades toward removal; the short delay keeps quick
+         taps from flickering. */
+      .tile.held {
+        opacity: 0.3;
+        transition: opacity 0.33s linear 0.12s;
+      }
       /* The outline that fades in under a long press, where a tile will go. */
       .ghost {
         fill: none;
@@ -115,7 +121,7 @@
       <g id="ghost" class="ghost"></g>
       <g id="arcs"></g>
     </svg>
-    <div id="hint">tap a tile · hold beside the tiles to add one</div>
+    <div id="hint">tap a tile · hold empty space to add one · hold a tile to remove it</div>
     <script>
       Common.paintFavicon({ glyph: '◆', fontSize: 44, transparent: true });
       Common.initDarkMode();
@@ -217,15 +223,16 @@
         };
         tiles.push(tile);
         occupied.set(key(c, r), tile);
-        g.addEventListener('pointerdown', (e) => {
-          if (e.button !== 0) return;
-          e.preventDefault();
-          tap(tile);
-        });
+        g.tile = tile;
+        // Pointer presses are handled on the scene (tap vs. long press);
+        // from the keyboard, Enter/Space taps and Delete/Backspace removes.
         g.addEventListener('keydown', (e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             tap(tile);
+          } else if (e.key === 'Delete' || e.key === 'Backspace') {
+            e.preventDefault();
+            removeTile(tile);
           }
         });
         return tile;
@@ -283,9 +290,12 @@
           out: null, // when the arc started retracting
         });
       }
+      // Arcs only reach the tiles in the 8 cells around the source.
+      const adjacent = (a, b) =>
+        a !== b && Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r)) === 1;
       function launchArcs(src) {
         tiles.forEach((dst) => {
-          if (dst !== src) launchArc(src, dst);
+          if (adjacent(src, dst)) launchArc(src, dst);
         });
       }
 
@@ -432,6 +442,20 @@
           tile.g.setAttribute('transform', `translate(0 ${sy.toFixed(2)})`);
         });
 
+        // Removed tiles lift away and fade out, then leave the DOM.
+        for (let k = leaving.length - 1; k >= 0; k--) {
+          const tile = leaving[k];
+          const t = clamp01((now - tile.leave) / LEAVE_MS);
+          tile.lift = DROP_H * easeInOut(t);
+          const [, sy] = project(0, 0, tile.lift);
+          tile.g.setAttribute('transform', `translate(0 ${sy.toFixed(2)})`);
+          tile.g.setAttribute('opacity', (tile.fadeFrom * (1 - t)).toFixed(3));
+          if (t >= 1) {
+            tile.g.remove();
+            leaving.splice(k, 1);
+          } else busy = true;
+        }
+
         if (stepView(now)) busy = true;
 
         for (let k = arcs.length - 1; k >= 0; k--) {
@@ -523,14 +547,42 @@
         retireHint(0);
         viewTo = fitView();
         viewAt = performance.now();
-        // A tile whose arcs are showing reaches out to the newcomer too.
-        if (source) launchArc(source, tile);
+        // A tile whose arcs are showing reaches out to a new neighbour too.
+        if (source && adjacent(source, tile)) launchArc(source, tile);
         wake();
       }
 
-      // Off the tiles, a quick tap clears the arcs and a long press on an
-      // empty cell beside the tiles places a new tile there, with a dashed
-      // outline fading in while the press is held. Moving cancels it.
+      // Removing a tile retracts every arc to or from it, lifts it away, and
+      // refits the view. The last tile stays, since new tiles are placed next
+      // to existing ones.
+      const LEAVE_MS = 360;
+      const leaving = [];
+      function removeTile(tile) {
+        if (tiles.length <= 1) return;
+        const now = performance.now();
+        tiles.splice(tiles.indexOf(tile), 1);
+        occupied.delete(key(tile.c, tile.r));
+        arcs.forEach((a) => {
+          if ((a.src === tile || a.dst === tile) && a.out === null) a.out = now;
+        });
+        if (source === tile) source = null;
+        tile.fadeFrom = tile.g.classList.contains('held') ? 0.3 : 1;
+        tile.g.classList.remove('held');
+        tile.g.removeAttribute('tabindex');
+        tile.g.style.pointerEvents = 'none';
+        tile.impulses = [];
+        tile.leave = now;
+        leaving.push(tile);
+        retireHint(0);
+        viewTo = fitView();
+        viewAt = now;
+        wake();
+      }
+
+      // A quick tap on a tile taps it (on release); a long press removes it,
+      // fading it while held. Off the tiles, a quick tap clears the arcs and a
+      // long press on an empty cell beside the tiles places a new tile there,
+      // with a dashed outline fading in while held. Moving cancels either.
       const HOLD_MS = 450;
       let press = null;
       function showGhost(c, r) {
@@ -540,39 +592,57 @@
         void ghost.getBoundingClientRect(); // restart the fade
         ghost.classList.add('on');
       }
-      function endPress() {
-        if (!press) return;
+      function cancelHold() {
         clearTimeout(press.timer);
         ghost.classList.remove('on');
+        if (press.tile) press.tile.g.classList.remove('held');
+      }
+      function endPress() {
+        if (!press) return;
+        cancelHold();
         press = null;
       }
       scene.addEventListener('pointerdown', (e) => {
-        if (e.button !== 0 || e.target.closest('.tile')) return;
+        if (e.button !== 0) return;
         endPress();
+        const tile = e.target.closest('.tile')?.tile ?? null;
+        press = { id: e.pointerId, x: e.clientX, y: e.clientY, tile, done: false, timer: 0 };
+        const mine = press;
+        if (tile) {
+          e.preventDefault();
+          if (tiles.length > 1) {
+            tile.g.classList.add('held');
+            press.timer = setTimeout(() => {
+              mine.done = true;
+              removeTile(tile);
+            }, HOLD_MS);
+          }
+          return;
+        }
         const [c, r] = cellAt(e.clientX, e.clientY);
-        press = { id: e.pointerId, x: e.clientX, y: e.clientY, placed: false, timer: 0 };
         if (canPlace(c, r)) {
           showGhost(c, r);
-          const mine = press;
           press.timer = setTimeout(() => {
-            mine.placed = true;
+            mine.done = true;
             ghost.classList.remove('on');
             place(c, r);
           }, HOLD_MS);
         }
       });
       scene.addEventListener('pointermove', (e) => {
-        if (press && e.pointerId === press.id && !press.placed) {
+        if (press && e.pointerId === press.id && !press.done && !press.moved) {
           if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) {
             press.moved = true;
-            clearTimeout(press.timer);
-            ghost.classList.remove('on');
+            cancelHold();
           }
         }
       });
       scene.addEventListener('pointerup', (e) => {
         if (!press || e.pointerId !== press.id) return;
-        if (!press.placed && !press.moved) clearArcs();
+        if (!press.done && !press.moved) {
+          if (press.tile) tap(press.tile);
+          else clearArcs();
+        }
         endPress();
       });
       scene.addEventListener('pointercancel', endPress);
