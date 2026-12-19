@@ -258,11 +258,9 @@
       }
       const ripples = [];
 
-      // Arcs are cubic Béziers built in 3D (leaving and landing straight up
-      // and down, and bowed to one side for the diagonal tile, which sits
-      // straight above or below on screen so a plain arch would collapse into
-      // a line), then projected. The projection is affine, so projecting the control points
-      // gives the exact projected curve.
+      // Arcs are plain semicircles on screen, with the diameter running from
+      // one tile's centre to the other's. They bulge upward; the arc to the
+      // tile straight above or below (the diagonal) bulges to the right.
       const ARC_MS = 620;
       const arcs = [];
       function launchArcs(src) {
@@ -289,27 +287,16 @@
         });
       }
 
-      function arcGeometry(a) {
-        const h0 = THICK + a.src.lift;
-        const h1 = THICK + a.dst.lift;
-        const ux = a.dx / a.dist;
-        const uy = a.dy / a.dist;
-        // Perpendicular on the ground (rotated a quarter turn clockwise on screen).
-        const px = uy;
-        const py = -ux;
-        // Bow sideways only as much as the arc runs up/down the screen: arcs
-        // to the neighbours stay upright, the diagonal swings out to the side.
-        const screenX = Math.abs(ux - uy) * COS;
-        const screenLen = Math.hypot((ux - uy) * COS, (ux + uy) * SIN);
-        const vertical = 1 - screenX / screenLen;
-        const bow = 0.62 * vertical * a.dist;
-        const rise = 0.42 + 0.4 * a.dist - 0.35 * vertical;
-        const p0 = [a.src.cx, a.src.cy, h0];
-        const p3 = [a.dst.cx, a.dst.cy, h1];
-        const p1 = [a.src.cx + px * bow, a.src.cy + py * bow, h0 + rise];
-        const p2 = [a.dst.cx + px * bow, a.dst.cy + py * bow, h1 + rise];
-        const [a0, a1, a2, a3] = [p0, p1, p2, p3].map((p) => project(p[0], p[1], p[2]));
-        return { pts: [a0, a1, a2, a3] };
+      function arcPath(a) {
+        const [x0, y0] = project(a.src.cx, a.src.cy, THICK + a.src.lift);
+        const [x1, y1] = project(a.dst.cx, a.dst.cy, THICK + a.dst.lift);
+        const dx = x1 - x0;
+        const r = Math.hypot(dx, y1 - y0) / 2;
+        // Sweeping clockwise from the left point over the top keeps the bulge
+        // up; for a vertical diameter, clockwise from the top bulges right.
+        const sweep = Math.abs(dx) > 1 ? (dx > 0 ? 1 : 0) : y1 > y0 ? 1 : 0;
+        const f = (n) => n.toFixed(2);
+        return `M${f(x0)} ${f(y0)}A${f(r)} ${f(r)} 0 0 ${sweep} ${f(x1)} ${f(y1)}`;
       }
       const easeOut = (t) => 1 - Math.pow(1 - t, 3);
       const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -348,12 +335,7 @@
           // the line draws itself and then retracts into the target tile.
           const head = easeInOut(clamp01(t / 0.62));
           const tail = easeInOut(clamp01((t - 0.3) / 0.7));
-          const geo = arcGeometry(a);
-          const [p0, p1, p2, p3] = geo.pts;
-          a.path.setAttribute(
-            'd',
-            `M${p0[0].toFixed(2)} ${p0[1].toFixed(2)}C${p1[0].toFixed(2)} ${p1[1].toFixed(2)} ${p2[0].toFixed(2)} ${p2[1].toFixed(2)} ${p3[0].toFixed(2)} ${p3[1].toFixed(2)}`
-          );
+          a.path.setAttribute('d', arcPath(a));
           const visible = Math.max(0, head - tail);
           a.path.setAttribute('stroke-dasharray', `${visible.toFixed(4)} 2`);
           a.path.setAttribute('stroke-dashoffset', (-tail).toFixed(4));
