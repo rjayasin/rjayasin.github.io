@@ -260,9 +260,8 @@
 
       // Arcs are semicircles in 3D, standing upright on the line between two
       // tile centres, then projected, so they read as isometric half-ellipses.
-      // The diagonal pair that sits straight above/below each other on screen
-      // would project an upright semicircle to a flat vertical line, so that
-      // one leans over to the right instead.
+      // The arc between the tiles straight above/below each other on screen
+      // is seen edge-on, so it projects to a vertical line.
       //
       // Arcs draw out from the tapped tile and then stay, until a different
       // tile is tapped or the background is, when they retract into their
@@ -304,7 +303,6 @@
         source = null;
       }
 
-      const LEAN = (50 * Math.PI) / 180;
       const KAPPA = 0.5523; // cubic Bézier handle length for a quarter circle
       function arcPath(a) {
         const A = [a.src.cx, a.src.cy, THICK + a.src.lift];
@@ -314,23 +312,11 @@
         const r = Math.hypot(...D) / 2;
         const u = D.map((n) => n / (2 * r));
 
-        // The semicircle's plane: the diameter plus "up". Only the diagonal
-        // that runs straight up/down the screen leans (to the right); every
-        // other arc stands upright, so the arcs to the left and right tiles
-        // mirror each other when the top or bottom tile is tapped.
-        const [sx, sy] = project(D[0], D[1], 0);
-        const vertical = Math.abs(sy) > 2 * Math.abs(sx);
-        const theta = vertical ? LEAN : 0;
-        let px = u[1];
-        let py = -u[0];
-        if (px - py < 0) {
-          px = -px;
-          py = -py;
-        }
-        const pl = Math.hypot(px, py) || 1;
-        let w = [(Math.sin(theta) * px) / pl, (Math.sin(theta) * py) / pl, Math.cos(theta)];
-        // Make "up" exactly perpendicular to the diameter (a lifted tile
-        // tilts the diameter slightly).
+        // The semicircle's plane: the diameter plus straight up, so every arc
+        // stands upright (and the arcs to the left and right tiles mirror each
+        // other when the top or bottom tile is tapped). "Up" is made exactly
+        // perpendicular to the diameter, which a lifted tile tilts slightly.
+        let w = [0, 0, 1];
         const dot = w[0] * u[0] + w[1] * u[1] + w[2] * u[2];
         w = w.map((n, k) => n - dot * u[k]);
         const wl = Math.hypot(...w);
