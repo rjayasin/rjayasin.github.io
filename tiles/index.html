@@ -275,20 +275,18 @@
       // Arcs draw out from the tapped tile and then stay, until a different
       // tile is tapped or the background is, when they retract into their
       // target tiles.
-      const ARC_MS = 1100;
-      const OUT_MS = 520;
+      // Arcs draw out, and retract, at one constant speed along their length
+      // (in scene units per millisecond), so longer arcs simply take longer.
+      const ARC_SPEED = 0.25;
       const arcs = [];
       let source = null; // the tile whose arcs are showing
       function launchArc(src, dst) {
-        // Farther tiles take a little longer to reach (1 for a neighbour).
-        const order = Math.hypot(dst.cx - src.cx, dst.cy - src.cy) / SIZE;
         arcs.push({
           src,
           dst,
           path: el('path', { class: 'arc', pathLength: 1 }, arcsLayer),
           spark: el('circle', { class: 'spark', r: 4.5 }, arcsLayer),
           start: performance.now(),
-          dur: ARC_MS * (0.85 + 0.25 * Math.min(order, 3)),
           out: null, // when the arc started retracting
         });
       }
@@ -347,7 +345,6 @@
         const f = ([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`;
         return `M${f(pts[0])}C${f(pts[1])} ${f(pts[2])} ${f(pts[3])}C${f(pts[4])} ${f(pts[5])} ${f(pts[6])}`;
       }
-      const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
       const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
       const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
       const clamp01 = (t) => Math.max(0, Math.min(1, t));
@@ -462,16 +459,16 @@
 
         for (let k = arcs.length - 1; k >= 0; k--) {
           const a = arcs[k];
-          const t = (now - a.start) / a.dur;
-          // The head leaves at once and at speed, easing out as it lands on
-          // the target, and the arc stays drawn; once dismissed, the tail
-          // follows it in and the arc retracts.
-          const head = easeOutQuad(clamp01(t / 0.62));
-          const o = a.out === null ? 0 : clamp01((now - a.out) / OUT_MS);
-          const tail = easeInOut(o) * head;
-          if (head < 1 || (a.out !== null && o < 1)) busy = true;
-
+          // The head runs out to the target at a constant speed and the arc
+          // stays drawn; once dismissed, the tail follows it in at the same
+          // speed and the arc retracts. Both are fractions of the length.
           a.path.setAttribute('d', arcPath(a));
+          const len = a.path.getTotalLength() || 1;
+          const head = clamp01(((now - a.start) * ARC_SPEED) / len);
+          const tail =
+            a.out === null ? 0 : Math.min(head, clamp01(((now - a.out) * ARC_SPEED) / len));
+          if (head < 1 || (a.out !== null && tail < 1)) busy = true;
+
           const visible = Math.max(0, head - tail);
           a.path.setAttribute('stroke-dasharray', `${visible.toFixed(4)} 2`);
           a.path.setAttribute('stroke-dashoffset', (-tail).toFixed(4));
@@ -480,11 +477,11 @@
           // The dash is measured along the curve's length, so place the spark
           // by length too (the Bézier parameter would run ahead of the line).
           // It stays on the target's centre while the arc is shown.
-          const tip = a.path.getPointAtLength(head * a.path.getTotalLength());
+          const tip = a.path.getPointAtLength(head * len);
           a.spark.setAttribute('cx', tip.x.toFixed(2));
           a.spark.setAttribute('cy', tip.y.toFixed(2));
-          a.spark.setAttribute('opacity', (1 - o).toFixed(3));
-          if (o >= 1) {
+          a.spark.setAttribute('opacity', (1 - tail).toFixed(3));
+          if (a.out !== null && tail >= 1) {
             a.path.remove();
             a.spark.remove();
             arcs.splice(k, 1);
