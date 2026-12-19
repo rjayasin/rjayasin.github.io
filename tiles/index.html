@@ -249,6 +249,9 @@
       // A tile's height is the sum of every bounce still ringing on it, so a
       // second tap mid-bounce adds to the motion instead of snapping it.
       const BOUNCE_MS = 1100;
+      const BOUNCE_W = 9.5; // the spring's angular frequency, per second
+      // When the pressed tile first comes back up to rest (sin(w s) = 0).
+      const PRESS_MS = (Math.PI / BOUNCE_W) * 1000;
       function bounceShape(t, amp) {
         // A damped spring pressing downward: the tile sinks into the grid,
         // rebounds a little above rest, and settles. sin(...) starts at 0 so
@@ -256,7 +259,7 @@
         // the tile only lifts slightly.
         if (t < 0 || t > 1) return 0;
         const s = (t * BOUNCE_MS) / 1000;
-        const v = amp * Math.exp(-4.2 * s) * Math.sin(9.5 * s);
+        const v = amp * Math.exp(-4.2 * s) * Math.sin(BOUNCE_W * s);
         return v > 0 ? -v : -v * 0.3;
       }
       function kick(tile, amp) {
@@ -278,7 +281,7 @@
       const OUT_MS = 520;
       const arcs = [];
       let source = null; // the tile whose arcs are showing
-      function launchArc(src, dst) {
+      function launchArc(src, dst, delay = 0) {
         // Farther tiles take a little longer to reach (1 for a neighbour).
         const order = Math.hypot(dst.cx - src.cx, dst.cy - src.cy) / SIZE;
         arcs.push({
@@ -286,7 +289,7 @@
           dst,
           path: el('path', { class: 'arc', pathLength: 1 }, arcsLayer),
           spark: el('circle', { class: 'spark', r: 4.5 }, arcsLayer),
-          start: performance.now(),
+          start: performance.now() + delay,
           dur: ARC_MS * (0.85 + 0.25 * Math.min(order, 3)),
           out: null, // when the arc started retracting
         });
@@ -294,9 +297,9 @@
       // Arcs only reach the tiles in the 8 cells around the source.
       const adjacent = (a, b) =>
         a !== b && Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r)) === 1;
-      function launchArcs(src) {
+      function launchArcs(src, delay) {
         tiles.forEach((dst) => {
-          if (adjacent(src, dst)) launchArc(src, dst);
+          if (adjacent(src, dst)) launchArc(src, dst, delay);
         });
       }
 
@@ -462,9 +465,10 @@
         for (let k = arcs.length - 1; k >= 0; k--) {
           const a = arcs[k];
           const t = (now - a.start) / a.dur;
-          // The head leaves at once and at speed, easing out as it lands on
-          // the target, and the arc stays drawn; once dismissed, the tail
-          // follows it in and the arc retracts.
+          if (t < 0) busy = true; // waiting for the tapped tile's press
+          // The head leaves at speed, easing out as it lands on the target,
+          // and the arc stays drawn; once dismissed, the tail follows it in
+          // and the arc retracts.
           const head = easeOutQuad(clamp01(t / 0.62));
           const o = a.out === null ? 0 : clamp01((now - a.out) / OUT_MS);
           const tail = easeInOut(o) * head;
@@ -482,7 +486,7 @@
           const tip = a.path.getPointAtLength(head * a.path.getTotalLength());
           a.spark.setAttribute('cx', tip.x.toFixed(2));
           a.spark.setAttribute('cy', tip.y.toFixed(2));
-          a.spark.setAttribute('opacity', (1 - o).toFixed(3));
+          a.spark.setAttribute('opacity', t < 0 ? 0 : (1 - o).toFixed(3));
           if (o >= 1) {
             a.path.remove();
             a.spark.remove();
@@ -510,13 +514,15 @@
       }
       function tap(tile) {
         retireHint(4000);
-        // Sink no deeper than the slab is thick, so the neighbours' side walls
-        // fill the gap the tile leaves behind.
-        kick(tile, reduceMotion ? 0.05 : 0.12);
+        // The press peaks at about 0.54 x the strength: ~0.11 deep, shallower
+        // than the slab is thick, so the neighbours' side walls fill the gap
+        // the tile leaves behind.
+        kick(tile, reduceMotion ? 0.05 : 0.2);
         // Tapping the tile whose arcs are already showing just bounces it.
         if (tile !== source) {
           dismissArcs();
-          launchArcs(tile);
+          // The arcs leave as the tile springs back up from its press.
+          launchArcs(tile, PRESS_MS);
           source = tile;
         }
         wake();
