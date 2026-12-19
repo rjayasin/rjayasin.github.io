@@ -272,14 +272,15 @@
       // The arc between the tiles straight above/below each other on screen
       // is seen edge-on, so it projects to a vertical line.
       //
-      // Arcs draw out from the tapped tile and then stay, until a different
-      // tile is tapped or the background is, when they fade away in place.
+      // Tapping a tile toggles its arcs: they draw out and then stay until
+      // that same tile is tapped again, when they fade away in place. Any
+      // number of tiles can have their arcs showing at once.
       // Every arc draws out over the same time, each at its own steady pace
       // with no easing, so all of a tile's arcs land together.
       const ARC_MS = 580;
       const FADE_MS = 200;
       const arcs = [];
-      let source = null; // the tile whose arcs are showing
+      const active = new Set(); // the tiles whose arcs are showing
       function launchArc(src, dst) {
         arcs.push({
           src,
@@ -299,12 +300,12 @@
         });
       }
 
-      function dismissArcs() {
+      // Fades away the arcs that match (all of them by default).
+      function dismissArcs(match = () => true) {
         const now = performance.now();
         arcs.forEach((a) => {
-          if (a.out === null) a.out = now;
+          if (a.out === null && match(a)) a.out = now;
         });
-        source = null;
       }
 
       const KAPPA = 0.5523; // cubic Bézier handle length for a quarter circle
@@ -510,17 +511,19 @@
         // than the slab is thick, so the neighbours' side walls fill the gap
         // the tile leaves behind.
         kick(tile, reduceMotion ? 0.05 : 0.2);
-        // Tapping the tile whose arcs are already showing just bounces it.
-        if (tile !== source) {
-          dismissArcs();
+        if (active.has(tile)) {
+          dismissArcs((a) => a.src === tile);
+          active.delete(tile);
+        } else {
           launchArcs(tile);
-          source = tile;
+          active.add(tile);
         }
         wake();
       }
+      // Escape turns every tile's arcs off.
       function clearArcs() {
-        if (!arcs.length) return;
         dismissArcs();
+        active.clear();
         wake();
       }
 
@@ -542,8 +545,10 @@
         retireHint(0);
         viewTo = fitView();
         viewAt = performance.now();
-        // A tile whose arcs are showing reaches out to a new neighbour too.
-        if (source && adjacent(source, tile)) launchArc(source, tile);
+        // Every tile whose arcs are showing reaches out to a new neighbour too.
+        active.forEach((src) => {
+          if (adjacent(src, tile)) launchArc(src, tile);
+        });
         wake();
       }
 
@@ -559,7 +564,7 @@
         arcs.forEach((a) => {
           if ((a.src === tile || a.dst === tile) && a.out === null) a.out = now;
         });
-        if (source === tile) source = null;
+        active.delete(tile);
         tile.fadeFrom = tile.g.classList.contains('held') ? 0.3 : 1;
         tile.g.classList.remove('held');
         tile.g.removeAttribute('tabindex');
@@ -574,12 +579,11 @@
       }
 
       // A quick tap on a tile taps it (on release); a long press removes it,
-      // fading it while held. Off the tiles, a quick tap clears the arcs and a
-      // long press on any empty cell places a new tile there, with a dashed
-      // outline fading in while held. Moving cancels either and starts a drag
-      // instead: whichever tile is under the finger or cursor
-      // is tapped as the drag passes over it, so a drag paints arcs across
-      // the tiles.
+      // fading it while held. Off the tiles, a long press on any empty cell
+      // places a new tile there, with a dashed outline fading in while held.
+      // Moving cancels either and starts a drag instead: each tile the finger
+      // or cursor passes over turns its arcs on (never off), so a drag paints
+      // arcs across the tiles.
       const HOLD_MS = 450;
       let press = null;
       function showGhost(c, r) {
@@ -636,14 +640,11 @@
         // A touch keeps sending its events to where it started, so look up
         // what is under the point rather than trusting the event's target.
         const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('.tile')?.tile;
-        if (under && under !== source) tap(under);
+        if (under && !active.has(under)) tap(under);
       });
       scene.addEventListener('pointerup', (e) => {
         if (!press || e.pointerId !== press.id) return;
-        if (!press.done && !press.moved) {
-          if (press.tile) tap(press.tile);
-          else clearArcs();
-        }
+        if (!press.done && !press.moved && press.tile) tap(press.tile);
         endPress();
       });
       scene.addEventListener('pointercancel', endPress);
