@@ -258,9 +258,11 @@
       }
       const ripples = [];
 
-      // Arcs are plain semicircles on screen, with the diameter running from
-      // one tile's centre to the other's. They bulge upward; the arc to the
-      // tile straight above or below (the diagonal) bulges to the right.
+      // Arcs are semicircles in 3D, standing upright on the line between two
+      // tile centres, then projected, so they read as isometric half-ellipses.
+      // The diagonal pair that sits straight above/below each other on screen
+      // would project an upright semicircle to a flat vertical line, so that
+      // one leans over to the right instead.
       const ARC_MS = 620;
       const arcs = [];
       function launchArcs(src) {
@@ -287,16 +289,50 @@
         });
       }
 
+      const LEAN = (50 * Math.PI) / 180;
+      const KAPPA = 0.5523; // cubic Bézier handle length for a quarter circle
       function arcPath(a) {
-        const [x0, y0] = project(a.src.cx, a.src.cy, THICK + a.src.lift);
-        const [x1, y1] = project(a.dst.cx, a.dst.cy, THICK + a.dst.lift);
-        const dx = x1 - x0;
-        const r = Math.hypot(dx, y1 - y0) / 2;
-        // Sweeping clockwise from the left point over the top keeps the bulge
-        // up; for a vertical diameter, clockwise from the top bulges right.
-        const sweep = Math.abs(dx) > 1 ? (dx > 0 ? 1 : 0) : y1 > y0 ? 1 : 0;
-        const f = (n) => n.toFixed(2);
-        return `M${f(x0)} ${f(y0)}A${f(r)} ${f(r)} 0 0 ${sweep} ${f(x1)} ${f(y1)}`;
+        const A = [a.src.cx, a.src.cy, THICK + a.src.lift];
+        const B = [a.dst.cx, a.dst.cy, THICK + a.dst.lift];
+        const C = A.map((n, k) => (n + B[k]) / 2);
+        const D = B.map((n, k) => n - A[k]);
+        const r = Math.hypot(...D) / 2;
+        const u = D.map((n) => n / (2 * r));
+
+        // The semicircle's plane: the diameter plus "up", leaned toward the
+        // screen's right by however much the diameter runs up/down the screen.
+        const [sx, sy] = project(D[0], D[1], 0);
+        const vertical = 1 - Math.abs(sx) / Math.hypot(sx, sy);
+        const theta = LEAN * vertical;
+        let px = u[1];
+        let py = -u[0];
+        if (px - py < 0) {
+          px = -px;
+          py = -py;
+        }
+        const pl = Math.hypot(px, py) || 1;
+        let w = [(Math.sin(theta) * px) / pl, (Math.sin(theta) * py) / pl, Math.cos(theta)];
+        // Make "up" exactly perpendicular to the diameter (a lifted tile
+        // tilts the diameter slightly).
+        const dot = w[0] * u[0] + w[1] * u[1] + w[2] * u[2];
+        w = w.map((n, k) => n - dot * u[k]);
+        const wl = Math.hypot(...w);
+        w = w.map((n) => n / wl);
+
+        // Two quarter circles as cubic Béziers. The projection is affine, so
+        // projecting the control points gives the exact projected curve.
+        const at = (cu, cw) => project(...C.map((n, k) => n + r * (cu * u[k] + cw * w[k])));
+        const pts = [
+          at(-1, 0),
+          at(-1, KAPPA),
+          at(-KAPPA, 1),
+          at(0, 1),
+          at(KAPPA, 1),
+          at(1, KAPPA),
+          at(1, 0),
+        ];
+        const f = ([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`;
+        return `M${f(pts[0])}C${f(pts[1])} ${f(pts[2])} ${f(pts[3])}C${f(pts[4])} ${f(pts[5])} ${f(pts[6])}`;
       }
       const easeOut = (t) => 1 - Math.pow(1 - t, 3);
       const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
