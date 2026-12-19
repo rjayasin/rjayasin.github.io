@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ruvan / tiles</title>
+    <link rel="icon" id="favicon" />
+    <link rel="stylesheet" href="/common.css" />
+    <style>
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+      }
+      body {
+        --face: #ffffff;
+        --line: #111111;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      body.dark {
+        --face: #111111;
+        --line: #f2f2f2;
+      }
+      @media (prefers-color-scheme: dark) {
+        body:not(.light) {
+          --face: #111111;
+          --line: #f2f2f2;
+        }
+      }
+      /* The scene fills the window; its viewBox is fitted to the tiles in
+         script, so the grid stays centred and zooms out as tiles are added. */
+      #scene {
+        position: fixed;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+      .tile {
+        cursor: pointer;
+        outline: none;
+      }
+      /* Line art only: every face is filled with the page colour (so a
+         nearer tile hides the edges behind it) and drawn as an outline. */
+      .tile .face {
+        fill: var(--face);
+        stroke: var(--line);
+        stroke-width: 1.5;
+        stroke-linejoin: round;
+        transition:
+          fill 0.2s ease,
+          stroke 0.2s ease,
+          stroke-width 0.2s ease;
+      }
+      @media (hover: hover) {
+        .tile:hover .face {
+          stroke-width: 2.25;
+        }
+      }
+      .tile:focus-visible .face {
+        stroke-width: 2.25;
+      }
+      /* A tile held down fades toward removal; the short delay keeps quick
+         taps from flickering. */
+      .tile.held {
+        opacity: 0.3;
+        transition: opacity 0.33s linear 0.12s;
+      }
+      /* The outline that fades in under a long press, where a tile will go. */
+      .ghost {
+        fill: none;
+        stroke: var(--line);
+        stroke-width: 1.5;
+        stroke-dasharray: 5 5;
+        stroke-linejoin: round;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ghost.on {
+        opacity: 0.6;
+        transition: opacity 0.45s linear;
+      }
+      .arc {
+        fill: none;
+        stroke: var(--line);
+        stroke-width: 4;
+        stroke-linecap: round;
+        pointer-events: none;
+      }
+      .spark {
+        fill: var(--line);
+        pointer-events: none;
+      }
+      #hint {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 24px;
+        text-align: center;
+        font-family: monospace;
+        font-size: 12px;
+        letter-spacing: 0.05em;
+        color: #888;
+        pointer-events: none;
+        transition: opacity 0.6s ease;
+      }
+      #hint.gone {
+        opacity: 0;
+      }
+    </style>
+    <script src="/common.js"></script>
+  </head>
+  <body>
+    <svg id="scene" viewBox="-230 -170 460 330" role="group" aria-label="Isometric tiles">
+      <g id="tiles"></g>
+      <g id="ghost" class="ghost"></g>
+      <g id="arcs"></g>
+    </svg>
+    <div id="hint">tap a tile · hold empty space to add one · hold a tile to remove it</div>
+    <script>
+      Common.paintFavicon({ glyph: '◆', fontSize: 44, transparent: true });
+      Common.initDarkMode();
+      Common.initSitemapShortcut();
+      window.addEventListener('darkmodechange', () =>
+        Common.paintFavicon({ glyph: '◆', fontSize: 44, transparent: true })
+      );
+
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // Ground-plane geometry, in tile units. Tiles sit edge to edge on a grid
+      // of unit cells; cell (c, r) spans x in [c - 1, c] and y in [r - 1, r], so
+      // the starting 2x2 block of cells 0..1 is centred on the origin.
+      const SIZE = 1;
+      const THICK = 0.16;
+
+      // True isometric projection: ground x runs down-right, ground y runs
+      // down-left, and height goes straight up the screen.
+      const U = 112;
+      const COS = Math.cos(Math.PI / 6);
+      const SIN = Math.sin(Math.PI / 6);
+      const ZS = 0.82;
+      function project(x, y, z) {
+        return [(x - y) * COS * U, (x + y) * SIN * U - z * ZS * U];
+      }
+      function pts(list) {
+        return list.map((p) => p.map((n) => n.toFixed(2)).join(',')).join(' ');
+      }
+      function el(name, attrs, parent) {
+        const node = document.createElementNS(SVG_NS, name);
+        for (const k in attrs) node.setAttribute(k, attrs[k]);
+        if (parent) parent.appendChild(node);
+        return node;
+      }
+
+      const scene = document.getElementById('scene');
+      const tilesLayer = document.getElementById('tiles');
+      const ghost = document.getElementById('ghost');
+      const arcsLayer = document.getElementById('arcs');
+
+      // The three visible faces of the slab on cell (c, r): front-left side,
+      // front-right side, then the top (drawn last so it sits over both).
+      function faces(c, r) {
+        const x0 = c * SIZE - SIZE;
+        const y0 = r * SIZE - SIZE;
+        const x1 = x0 + SIZE;
+        const y1 = y0 + SIZE;
+        return [
+          [
+            [x0, y1, THICK],
+            [x1, y1, THICK],
+            [x1, y1, 0],
+            [x0, y1, 0],
+          ],
+          [
+            [x1, y0, THICK],
+            [x1, y1, THICK],
+            [x1, y1, 0],
+            [x1, y0, 0],
+          ],
+          [
+            [x0, y0, THICK],
+            [x1, y0, THICK],
+            [x1, y1, THICK],
+            [x0, y1, THICK],
+          ],
+        ].map((face) => face.map((p) => project(...p)));
+      }
+
+      const tiles = [];
+      const key = (c, r) => `${c},${r}`;
+      const occupied = new Map();
+
+      function addTile(c, r, dropIn) {
+        const g = el('g', {
+          class: 'tile',
+          tabindex: 0,
+          role: 'button',
+          'aria-label': `tile ${tiles.length + 1}`,
+        });
+        faces(c, r).forEach((face) => el('polygon', { class: 'face', points: pts(face) }, g));
+        // Back-to-front draw order (by c + r) keeps nearer tiles over farther
+        // ones, so slot the new tile in before the first one nearer than it.
+        const nearer = tiles
+          .filter((t) => t.c + t.r > c + r)
+          .sort((a, b) => a.c + a.r - (b.c + b.r))[0];
+        tilesLayer.insertBefore(g, nearer ? nearer.g : null);
+
+        const tile = {
+          c,
+          r,
+          cx: c * SIZE - SIZE / 2,
+          cy: r * SIZE - SIZE / 2,
+          g,
+          impulses: [],
+          lift: 0,
+          drop: dropIn && !reduceMotion ? performance.now() : null,
+        };
+        tiles.push(tile);
+        occupied.set(key(c, r), tile);
+        g.tile = tile;
+        // Pointer presses are handled on the scene (tap vs. long press);
+        // from the keyboard, Enter/Space taps and Delete/Backspace removes.
+        g.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            tap(tile);
+          } else if (e.key === 'Delete' || e.key === 'Backspace') {
+            e.preventDefault();
+            removeTile(tile);
+          }
+        });
+        return tile;
+      }
+      [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+      ].forEach(([c, r]) => addTile(c, r, false));
+
+      // ---- Motion -------------------------------------------------------------
+
+      // A tile's height is the sum of every bounce still ringing on it, so a
+      // second tap mid-bounce adds to the motion instead of snapping it.
+      const BOUNCE_MS = 1100;
+      const BOUNCE_W = 9.5; // the spring's angular frequency, per second
+      function bounceShape(t, amp) {
+        // A damped spring pressing downward: the tile sinks into the grid,
+        // rebounds a little above rest, and settles. sin(...) starts at 0 so
+        // the motion begins smoothly; the rebounds above rest are flattened so
+        // the tile only lifts slightly.
+        if (t < 0 || t > 1) return 0;
+        const s = (t * BOUNCE_MS) / 1000;
+        const v = amp * Math.exp(-4.2 * s) * Math.sin(BOUNCE_W * s);
+        return v > 0 ? -v : -v * 0.3;
+      }
+      function kick(tile, amp) {
+        tile.impulses.push({ start: performance.now(), amp });
+      }
+      // A placed tile drops in from a little above the grid and settles.
+      const DROP_MS = 420;
+      const DROP_H = 0.6;
+
+      // Arcs are tall half-ellipses in 3D, standing upright on the line
+      // between two tile centres, then projected, so they read isometrically.
+      // The arc between the tiles straight above/below each other on screen
+      // is seen edge-on, so it projects to a vertical line.
+      //
+      // Arcs draw out from the tapped tile and then stay, until a different
+      // tile is tapped or the background is, when they retract into their
+      // target tiles.
+      // Every arc draws out (and retracts) over the same time, each at its own
+      // steady pace with no easing, so all of a tile's arcs land together.
+      const ARC_MS = 580;
+      const arcs = [];
+      let source = null; // the tile whose arcs are showing
+      function launchArc(src, dst) {
+        arcs.push({
+          src,
+          dst,
+          path: el('path', { class: 'arc', pathLength: 1 }, arcsLayer),
+          spark: el('circle', { class: 'spark', r: 4.5 }, arcsLayer),
+          start: performance.now(),
+          out: null, // when the arc started retracting
+        });
+      }
+      // Arcs only reach the tiles in the 8 cells around the source.
+      const adjacent = (a, b) =>
+        a !== b && Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r)) === 1;
+      function launchArcs(src) {
+        tiles.forEach((dst) => {
+          if (adjacent(src, dst)) launchArc(src, dst);
+        });
+      }
+
+      function dismissArcs() {
+        const now = performance.now();
+        arcs.forEach((a) => {
+          if (a.out === null) a.out = now;
+        });
+        source = null;
+      }
+
+      const KAPPA = 0.5523; // cubic Bézier handle length for a quarter circle
+      // Arcs are stretched upward into half-ellipses this many times taller
+      // than a semicircle, so they climb higher before dropping onto a tile.
+      const RISE = 1.35;
+      function arcPath(a) {
+        const A = [a.src.cx, a.src.cy, THICK + a.src.lift];
+        const B = [a.dst.cx, a.dst.cy, THICK + a.dst.lift];
+        const C = A.map((n, k) => (n + B[k]) / 2);
+        const D = B.map((n, k) => n - A[k]);
+        const r = Math.hypot(...D) / 2;
+        const u = D.map((n) => n / (2 * r));
+
+        // The semicircle's plane: the diameter plus straight up, so every arc
+        // stands upright (and the arcs to the left and right tiles mirror each
+        // other when the top or bottom tile is tapped). "Up" is made exactly
+        // perpendicular to the diameter, which a lifted tile tilts slightly.
+        let w = [0, 0, 1];
+        const dot = w[0] * u[0] + w[1] * u[1] + w[2] * u[2];
+        w = w.map((n, k) => n - dot * u[k]);
+        const wl = Math.hypot(...w);
+        w = w.map((n) => n / wl);
+
+        // Two quarter ellipses as cubic Béziers (quarter circles stretched
+        // upward by RISE). The projection is affine, so projecting the control
+        // points gives the exact projected curve.
+        const at = (cu, cw) => project(...C.map((n, k) => n + r * (cu * u[k] + RISE * cw * w[k])));
+        const pts = [
+          at(-1, 0),
+          at(-1, KAPPA),
+          at(-KAPPA, 1),
+          at(0, 1),
+          at(KAPPA, 1),
+          at(1, KAPPA),
+          at(1, 0),
+        ];
+        const f = ([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`;
+        return `M${f(pts[0])}C${f(pts[1])} ${f(pts[2])} ${f(pts[3])}C${f(pts[4])} ${f(pts[5])} ${f(pts[6])}`;
+      }
+      const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+      const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+      const clamp01 = (t) => Math.max(0, Math.min(1, t));
+
+      // ---- View ---------------------------------------------------------------
+
+      // The viewBox is fitted to the tiles, with headroom above for the arcs.
+      // It never zooms in past the starting size (the 2x2 block filling at most
+      // 640px), and eases toward a new fit when a tile is added.
+      const START_W = 460;
+      let view = null;
+      let viewTo = null;
+      let viewAt = 0;
+      function fitView() {
+        let minX = Infinity;
+        let maxX = -Infinity;
+        let minY = Infinity;
+        let maxY = -Infinity;
+        tiles.forEach((t) =>
+          faces(t.c, t.r)
+            .flat()
+            .forEach(([x, y]) => {
+              minX = Math.min(minX, x);
+              maxX = Math.max(maxX, x);
+              minY = Math.min(minY, y);
+              maxY = Math.max(maxY, y);
+            })
+        );
+        minX -= 0.3 * U;
+        maxX += 0.3 * U;
+        minY -= 1.0 * U;
+        maxY += 0.4 * U;
+        const W = window.innerWidth;
+        const H = window.innerHeight;
+        const scale = Math.min(
+          W / (maxX - minX),
+          H / (maxY - minY),
+          Math.min(0.88 * W, 0.78 * H, 640) / START_W
+        );
+        const w = W / scale;
+        const h = H / scale;
+        return [(minX + maxX - w) / 2, (minY + maxY - h) / 2, w, h];
+      }
+      function setView(v) {
+        view = v;
+        scene.setAttribute('viewBox', v.map((n) => n.toFixed(2)).join(' '));
+      }
+      // Eases the viewBox toward its fit; returns whether it is still moving.
+      function stepView(now) {
+        if (!viewTo) return false;
+        const k = 1 - Math.exp(-(now - viewAt) / 110);
+        viewAt = now;
+        const next = view.map((n, i) => n + (viewTo[i] - n) * clamp01(k));
+        if (next.every((n, i) => Math.abs(n - viewTo[i]) < 0.05)) {
+          setView(viewTo);
+          viewTo = null;
+          return false;
+        }
+        setView(next);
+        return true;
+      }
+      setView(fitView());
+      window.addEventListener('resize', () => {
+        viewTo = null;
+        setView(fitView());
+      });
+
+      // ---- Frame loop ---------------------------------------------------------
+
+      let running = false;
+      function frame(now) {
+        let busy = false;
+
+        tiles.forEach((tile) => {
+          let lift = 0;
+          tile.impulses = tile.impulses.filter((imp) => {
+            const t = (now - imp.start) / BOUNCE_MS;
+            if (t > 1) return false;
+            lift += bounceShape(t, imp.amp);
+            return true;
+          });
+          if (tile.impulses.length) busy = true;
+          if (tile.drop !== null) {
+            const t = clamp01((now - tile.drop) / DROP_MS);
+            lift += DROP_H * (1 - easeOutCubic(t));
+            tile.g.setAttribute('opacity', easeOutCubic(t).toFixed(3));
+            if (t >= 1) {
+              tile.drop = null;
+              tile.g.removeAttribute('opacity');
+            } else busy = true;
+          }
+          tile.lift = lift;
+          const [, sy] = project(0, 0, lift);
+          tile.g.setAttribute('transform', `translate(0 ${sy.toFixed(2)})`);
+        });
+
+        // Removed tiles lift away and fade out, then leave the DOM.
+        for (let k = leaving.length - 1; k >= 0; k--) {
+          const tile = leaving[k];
+          const t = clamp01((now - tile.leave) / LEAVE_MS);
+          tile.lift = DROP_H * easeInOut(t);
+          const [, sy] = project(0, 0, tile.lift);
+          tile.g.setAttribute('transform', `translate(0 ${sy.toFixed(2)})`);
+          tile.g.setAttribute('opacity', (tile.fadeFrom * (1 - t)).toFixed(3));
+          if (t >= 1) {
+            tile.g.remove();
+            leaving.splice(k, 1);
+          } else busy = true;
+        }
+
+        if (stepView(now)) busy = true;
+
+        for (let k = arcs.length - 1; k >= 0; k--) {
+          const a = arcs[k];
+          // The head runs out to the target at a steady pace and the arc stays
+          // drawn; once dismissed, the tail follows it in the same way and the
+          // arc retracts. Both are fractions of the arc's length.
+          a.path.setAttribute('d', arcPath(a));
+          const len = a.path.getTotalLength() || 1;
+          const head = clamp01((now - a.start) / ARC_MS);
+          const tail = a.out === null ? 0 : Math.min(head, clamp01((now - a.out) / ARC_MS));
+          if (head < 1 || (a.out !== null && tail < 1)) busy = true;
+
+          const visible = Math.max(0, head - tail);
+          a.path.setAttribute('stroke-dasharray', `${visible.toFixed(4)} 2`);
+          a.path.setAttribute('stroke-dashoffset', (-tail).toFixed(4));
+          a.path.setAttribute('opacity', visible > 0.0005 ? 1 : 0);
+
+          // The dash is measured along the curve's length, so place the spark
+          // by length too (the Bézier parameter would run ahead of the line).
+          // It stays on the target's centre while the arc is shown.
+          const tip = a.path.getPointAtLength(head * len);
+          a.spark.setAttribute('cx', tip.x.toFixed(2));
+          a.spark.setAttribute('cy', tip.y.toFixed(2));
+          a.spark.setAttribute('opacity', (1 - tail).toFixed(3));
+          if (a.out !== null && tail >= 1) {
+            a.path.remove();
+            a.spark.remove();
+            arcs.splice(k, 1);
+          }
+        }
+
+        if (busy) requestAnimationFrame(frame);
+        else running = false;
+      }
+      function wake() {
+        if (!running) {
+          running = true;
+          requestAnimationFrame(frame);
+        }
+      }
+
+      // ---- Input --------------------------------------------------------------
+
+      const hint = document.getElementById('hint');
+      let hintTimer = 0;
+      function retireHint(delay) {
+        clearTimeout(hintTimer);
+        hintTimer = setTimeout(() => hint.classList.add('gone'), delay);
+      }
+      function tap(tile) {
+        retireHint(4000);
+        // The press peaks at about 0.54 x the strength: ~0.11 deep, shallower
+        // than the slab is thick, so the neighbours' side walls fill the gap
+        // the tile leaves behind.
+        kick(tile, reduceMotion ? 0.05 : 0.2);
+        // Tapping the tile whose arcs are already showing just bounces it.
+        if (tile !== source) {
+          dismissArcs();
+          launchArcs(tile);
+          source = tile;
+        }
+        wake();
+      }
+      function clearArcs() {
+        if (!arcs.length) return;
+        dismissArcs();
+        wake();
+      }
+
+      // The grid cell under a screen point, read off the tiles' top plane.
+      function cellAt(clientX, clientY) {
+        const p = new DOMPoint(clientX, clientY).matrixTransform(scene.getScreenCTM().inverse());
+        const a = p.x / (COS * U); // x - y
+        const b = (p.y + THICK * ZS * U) / (SIN * U); // x + y
+        return [Math.floor((a + b) / 2 / SIZE) + 1, Math.floor((b - a) / 2 / SIZE) + 1];
+      }
+      // A new tile goes on an empty cell touching an existing tile (by an edge
+      // or a corner).
+      function canPlace(c, r) {
+        if (occupied.has(key(c, r))) return false;
+        for (let dc = -1; dc <= 1; dc++) {
+          for (let dr = -1; dr <= 1; dr++) {
+            if (occupied.has(key(c + dc, r + dr))) return true;
+          }
+        }
+        return false;
+      }
+      function place(c, r) {
+        const tile = addTile(c, r, true);
+        retireHint(0);
+        viewTo = fitView();
+        viewAt = performance.now();
+        // A tile whose arcs are showing reaches out to a new neighbour too.
+        if (source && adjacent(source, tile)) launchArc(source, tile);
+        wake();
+      }
+
+      // Removing a tile retracts every arc to or from it, lifts it away, and
+      // refits the view. The last tile stays, since new tiles are placed next
+      // to existing ones.
+      const LEAVE_MS = 360;
+      const leaving = [];
+      function removeTile(tile) {
+        if (tiles.length <= 1) return;
+        const now = performance.now();
+        tiles.splice(tiles.indexOf(tile), 1);
+        occupied.delete(key(tile.c, tile.r));
+        arcs.forEach((a) => {
+          if ((a.src === tile || a.dst === tile) && a.out === null) a.out = now;
+        });
+        if (source === tile) source = null;
+        tile.fadeFrom = tile.g.classList.contains('held') ? 0.3 : 1;
+        tile.g.classList.remove('held');
+        tile.g.removeAttribute('tabindex');
+        tile.g.style.pointerEvents = 'none';
+        tile.impulses = [];
+        tile.leave = now;
+        leaving.push(tile);
+        retireHint(0);
+        viewTo = fitView();
+        viewAt = now;
+        wake();
+      }
+
+      // A quick tap on a tile taps it (on release); a long press removes it,
+      // fading it while held. Off the tiles, a quick tap clears the arcs and a
+      // long press on an empty cell beside the tiles places a new tile there,
+      // with a dashed outline fading in while held. Moving cancels either.
+      const HOLD_MS = 450;
+      let press = null;
+      function showGhost(c, r) {
+        ghost.replaceChildren();
+        faces(c, r).forEach((face) => el('polygon', { points: pts(face) }, ghost));
+        ghost.classList.remove('on');
+        void ghost.getBoundingClientRect(); // restart the fade
+        ghost.classList.add('on');
+      }
+      function cancelHold() {
+        clearTimeout(press.timer);
+        ghost.classList.remove('on');
+        if (press.tile) press.tile.g.classList.remove('held');
+      }
+      function endPress() {
+        if (!press) return;
+        cancelHold();
+        press = null;
+      }
+      scene.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        endPress();
+        const tile = e.target.closest('.tile')?.tile ?? null;
+        press = { id: e.pointerId, x: e.clientX, y: e.clientY, tile, done: false, timer: 0 };
+        const mine = press;
+        if (tile) {
+          e.preventDefault();
+          if (tiles.length > 1) {
+            tile.g.classList.add('held');
+            press.timer = setTimeout(() => {
+              mine.done = true;
+              removeTile(tile);
+            }, HOLD_MS);
+          }
+          return;
+        }
+        const [c, r] = cellAt(e.clientX, e.clientY);
+        if (canPlace(c, r)) {
+          showGhost(c, r);
+          press.timer = setTimeout(() => {
+            mine.done = true;
+            ghost.classList.remove('on');
+            place(c, r);
+          }, HOLD_MS);
+        }
+      });
+      scene.addEventListener('pointermove', (e) => {
+        if (press && e.pointerId === press.id && !press.done && !press.moved) {
+          if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) {
+            press.moved = true;
+            cancelHold();
+          }
+        }
+      });
+      scene.addEventListener('pointerup', (e) => {
+        if (!press || e.pointerId !== press.id) return;
+        if (!press.done && !press.moved) {
+          if (press.tile) tap(press.tile);
+          else clearArcs();
+        }
+        endPress();
+      });
+      scene.addEventListener('pointercancel', endPress);
+      scene.addEventListener('contextmenu', (e) => e.preventDefault());
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') clearArcs();
+      });
+    </script>
+  </body>
+</html>
