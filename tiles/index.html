@@ -287,7 +287,7 @@
             dist,
             path,
             spark,
-            start: performance.now() + 70 + (order - 1) * 110,
+            start: performance.now(),
             dur: ARC_MS * (0.85 + 0.25 * order),
             landed: false,
             out: null, // when the arc started retracting
@@ -306,7 +306,7 @@
       const KAPPA = 0.5523; // cubic Bézier handle length for a quarter circle
       // Arcs are stretched upward into half-ellipses this many times taller
       // than a semicircle, so they climb higher before dropping onto a tile.
-      const RISE = 1.6;
+      const RISE = 1.35;
       function arcPath(a) {
         const A = [a.src.cx, a.src.cy, THICK + a.src.lift];
         const B = [a.dst.cx, a.dst.cy, THICK + a.dst.lift];
@@ -342,6 +342,7 @@
         return `M${f(pts[0])}C${f(pts[1])} ${f(pts[2])} ${f(pts[3])}C${f(pts[4])} ${f(pts[5])} ${f(pts[6])}`;
       }
       const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+      const easeOutQuad = (t) => 1 - (1 - t) * (1 - t);
       const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
       const clamp01 = (t) => Math.max(0, Math.min(1, t));
 
@@ -368,15 +369,10 @@
         for (let k = arcs.length - 1; k >= 0; k--) {
           const a = arcs[k];
           const t = (now - a.start) / a.dur;
-          if (t < 0) {
-            busy = true;
-            a.path.setAttribute('opacity', 0);
-            a.spark.setAttribute('opacity', 0);
-            continue;
-          }
-          // The head races out to the target and the arc stays drawn; once
-          // dismissed, the tail follows it in and the arc retracts.
-          const head = easeInOut(clamp01(t / 0.62));
+          // The head leaves at once and at speed, easing out as it lands on
+          // the target, and the arc stays drawn; once dismissed, the tail
+          // follows it in and the arc retracts.
+          const head = easeOutQuad(clamp01(t / 0.62));
           const o = a.out === null ? 0 : clamp01((now - a.out) / OUT_MS);
           const tail = easeInOut(o) * head;
           if (head < 1 || (a.out !== null && o < 1)) busy = true;
