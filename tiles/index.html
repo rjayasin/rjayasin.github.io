@@ -258,16 +258,16 @@
       }
       const ripples = [];
 
-      // Arcs are semicircles in 3D, standing upright on the line between two
-      // tile centres, then projected, so they read as isometric half-ellipses.
+      // Arcs are tall half-ellipses in 3D, standing upright on the line
+      // between two tile centres, then projected, so they read isometrically.
       // The arc between the tiles straight above/below each other on screen
       // is seen edge-on, so it projects to a vertical line.
       //
       // Arcs draw out from the tapped tile and then stay, until a different
       // tile is tapped or the background is, when they retract into their
       // target tiles.
-      const ARC_MS = 620;
-      const OUT_MS = 380;
+      const ARC_MS = 1100;
+      const OUT_MS = 520;
       const arcs = [];
       let source = null; // the tile whose arcs are showing
       function launchArcs(src) {
@@ -304,6 +304,9 @@
       }
 
       const KAPPA = 0.5523; // cubic Bézier handle length for a quarter circle
+      // Arcs are stretched upward into half-ellipses this many times taller
+      // than a semicircle, so they climb higher before dropping onto a tile.
+      const RISE = 1.6;
       function arcPath(a) {
         const A = [a.src.cx, a.src.cy, THICK + a.src.lift];
         const B = [a.dst.cx, a.dst.cy, THICK + a.dst.lift];
@@ -322,9 +325,10 @@
         const wl = Math.hypot(...w);
         w = w.map((n) => n / wl);
 
-        // Two quarter circles as cubic Béziers. The projection is affine, so
-        // projecting the control points gives the exact projected curve.
-        const at = (cu, cw) => project(...C.map((n, k) => n + r * (cu * u[k] + cw * w[k])));
+        // Two quarter ellipses as cubic Béziers (quarter circles stretched
+        // upward by RISE). The projection is affine, so projecting the control
+        // points gives the exact projected curve.
+        const at = (cu, cw) => project(...C.map((n, k) => n + r * (cu * u[k] + RISE * cw * w[k])));
         const pts = [
           at(-1, 0),
           at(-1, KAPPA),
