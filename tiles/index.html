@@ -531,16 +531,11 @@
         const b = (p.y + THICK * ZS * U) / (SIN * U); // x + y
         return [Math.floor((a + b) / 2 / SIZE) + 1, Math.floor((b - a) / 2 / SIZE) + 1];
       }
-      // A new tile goes on an empty cell touching an existing tile (by an edge
-      // or a corner).
+      // A new tile can go on any empty grid cell, however far from the rest;
+      // snapping to the grid keeps it lined up so tiles placed in between
+      // connect it to the others.
       function canPlace(c, r) {
-        if (occupied.has(key(c, r))) return false;
-        for (let dc = -1; dc <= 1; dc++) {
-          for (let dr = -1; dr <= 1; dr++) {
-            if (occupied.has(key(c + dc, r + dr))) return true;
-          }
-        }
-        return false;
+        return !occupied.has(key(c, r));
       }
       function place(c, r) {
         const tile = addTile(c, r, true);
@@ -553,8 +548,7 @@
       }
 
       // Removing a tile fades out every arc to or from it, lifts it away, and
-      // refits the view. The last tile stays, since new tiles are placed next
-      // to existing ones.
+      // refits the view. The last tile stays, so the page never empties.
       const LEAVE_MS = 360;
       const leaving = [];
       function removeTile(tile) {
@@ -581,9 +575,9 @@
 
       // A quick tap on a tile taps it (on release); a long press removes it,
       // fading it while held. Off the tiles, a quick tap clears the arcs and a
-      // long press on an empty cell beside the tiles places a new tile there,
-      // with a dashed outline fading in while held. Moving cancels either and
-      // starts a drag instead: whichever tile is under the finger or cursor
+      // long press on any empty cell places a new tile there, with a dashed
+      // outline fading in while held. Moving cancels either and starts a drag
+      // instead: whichever tile is under the finger or cursor
       // is tapped as the drag passes over it, so a drag paints arcs across
       // the tiles.
       const HOLD_MS = 450;
