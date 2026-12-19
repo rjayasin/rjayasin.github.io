@@ -250,8 +250,6 @@
       // second tap mid-bounce adds to the motion instead of snapping it.
       const BOUNCE_MS = 1100;
       const BOUNCE_W = 9.5; // the spring's angular frequency, per second
-      // When the pressed tile first comes back up to rest (sin(w s) = 0).
-      const PRESS_MS = (Math.PI / BOUNCE_W) * 1000;
       function bounceShape(t, amp) {
         // A damped spring pressing downward: the tile sinks into the grid,
         // rebounds a little above rest, and settles. sin(...) starts at 0 so
@@ -281,7 +279,7 @@
       const OUT_MS = 520;
       const arcs = [];
       let source = null; // the tile whose arcs are showing
-      function launchArc(src, dst, delay = 0) {
+      function launchArc(src, dst) {
         // Farther tiles take a little longer to reach (1 for a neighbour).
         const order = Math.hypot(dst.cx - src.cx, dst.cy - src.cy) / SIZE;
         arcs.push({
@@ -289,7 +287,7 @@
           dst,
           path: el('path', { class: 'arc', pathLength: 1 }, arcsLayer),
           spark: el('circle', { class: 'spark', r: 4.5 }, arcsLayer),
-          start: performance.now() + delay,
+          start: performance.now(),
           dur: ARC_MS * (0.85 + 0.25 * Math.min(order, 3)),
           out: null, // when the arc started retracting
         });
@@ -297,9 +295,9 @@
       // Arcs only reach the tiles in the 8 cells around the source.
       const adjacent = (a, b) =>
         a !== b && Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r)) === 1;
-      function launchArcs(src, delay) {
+      function launchArcs(src) {
         tiles.forEach((dst) => {
-          if (adjacent(src, dst)) launchArc(src, dst, delay);
+          if (adjacent(src, dst)) launchArc(src, dst);
         });
       }
 
@@ -465,10 +463,9 @@
         for (let k = arcs.length - 1; k >= 0; k--) {
           const a = arcs[k];
           const t = (now - a.start) / a.dur;
-          if (t < 0) busy = true; // waiting for the tapped tile's press
-          // The head leaves at speed, easing out as it lands on the target,
-          // and the arc stays drawn; once dismissed, the tail follows it in
-          // and the arc retracts.
+          // The head leaves at once and at speed, easing out as it lands on
+          // the target, and the arc stays drawn; once dismissed, the tail
+          // follows it in and the arc retracts.
           const head = easeOutQuad(clamp01(t / 0.62));
           const o = a.out === null ? 0 : clamp01((now - a.out) / OUT_MS);
           const tail = easeInOut(o) * head;
@@ -486,7 +483,7 @@
           const tip = a.path.getPointAtLength(head * a.path.getTotalLength());
           a.spark.setAttribute('cx', tip.x.toFixed(2));
           a.spark.setAttribute('cy', tip.y.toFixed(2));
-          a.spark.setAttribute('opacity', t < 0 ? 0 : (1 - o).toFixed(3));
+          a.spark.setAttribute('opacity', (1 - o).toFixed(3));
           if (o >= 1) {
             a.path.remove();
             a.spark.remove();
@@ -521,8 +518,7 @@
         // Tapping the tile whose arcs are already showing just bounces it.
         if (tile !== source) {
           dismissArcs();
-          // The arcs leave as the tile springs back up from its press.
-          launchArcs(tile, PRESS_MS);
+          launchArcs(tile);
           source = tile;
         }
         wake();
