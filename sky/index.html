@@ -221,6 +221,7 @@
       }
       #controls {
         width: min(380px, calc(100vw - 24px));
+        outline: none;
       }
       #controls h2 {
         margin: 0 0 6px;
@@ -278,7 +279,7 @@
       }
       .seg {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 6px;
       }
       .help-modal .seg button {
@@ -290,6 +291,10 @@
         font-size: 11px;
         line-height: 1.2;
         touch-action: manipulation;
+      }
+      .help-modal .seg button:disabled {
+        opacity: 0.4;
+        cursor: default;
       }
       .help-modal .seg button[aria-pressed='true'] {
         background: #dfe6f0;
@@ -431,7 +436,7 @@
           <dt><b>a</b></dt>
           <dd>asteroids, comets and meteor shower radiants on or off</dd>
           <dt><b>t</b></dt>
-          <dd>satellites: all, without Starlink, sunlit only, or none</dd>
+          <dd>satellites: all, without Starlink, sunlit only, or off</dd>
           <dt><b>d</b></dt>
           <dd>also load the large debris clouds</dd>
           <dt><b>l</b> / <b>g</b></dt>
@@ -457,11 +462,11 @@
         <button data-close>close</button>
       </div>
     </dialog>
-    <dialog class="help-modal" id="controls" aria-labelledby="controls-title">
+    <dialog class="help-modal" id="controls" aria-labelledby="controls-title" tabindex="-1">
       <div class="help-modal-inner">
         <h2 id="controls-title">show</h2>
         <div id="switches"></div>
-        <h2>satellites</h2>
+        <h2>which satellites</h2>
         <div class="seg" id="sat-modes"></div>
         <div id="status"></div>
         <div class="actions">
@@ -607,11 +612,12 @@
           } catch {}
         },
       };
-      const SAT_MODES = ['all', 'no starlink', 'sunlit', 'none'];
+      const SAT_MODES = ['all', 'no starlink', 'sunlit'];
       const opts = {
         lines: store.get('lines', true),
         grid: store.get('grid', false),
         satMode: store.get('satMode', 'all'),
+        sats: store.get('sats', store.get('satMode', 'all') !== 'none'),
         extras: store.get('extras', false),
         red: store.get('red', false),
         satOnly: store.get('satOnly', false),
@@ -619,6 +625,9 @@
         // Field of view across the long side of the camera's picture.
         camFov: store.get('camFov', 68),
       };
+
+      // "none" used to be a satellite mode; it's the satellites switch now.
+      if (!SAT_MODES.includes(opts.satMode)) opts.satMode = 'all';
 
       // ---------- observer ----------
 
@@ -1120,7 +1129,7 @@
       }
       function satVisible(i, k) {
         const mode = opts.satMode;
-        if (mode === 'none') return false;
+        if (!opts.sats) return false;
         if (mode === 'no starlink' && sat.kinds[i] === 1) return false;
         if (mode === 'sunlit' && frame.lit[k] < 128) return false;
         return true;
@@ -1354,7 +1363,7 @@
         }
 
         // Satellites, each with a short tail along its path.
-        if (frame && opts.satMode !== 'none') {
+        if (frame && (opts.sats || selected?.type === 'sat')) {
           const d = [0, 0, 0, 0, 0, 0];
           const near = [];
           const selIdx = selected && selected.type === 'sat' ? sat.byId.get(selected.key) : -1;
@@ -2062,10 +2071,25 @@
         toast(`${label} ${opts[key] ? 'on' : 'off'}`);
         updateHint();
       }
+      // t: all → no Starlink → sunlit → off → all.
       function cycleSats() {
-        opts.satMode = SAT_MODES[(SAT_MODES.indexOf(opts.satMode) + 1) % SAT_MODES.length];
+        if (!opts.sats) {
+          opts.sats = true;
+          opts.satMode = 'all';
+        } else if (opts.satMode === SAT_MODES[SAT_MODES.length - 1]) {
+          opts.sats = false;
+        } else {
+          opts.satMode = SAT_MODES[SAT_MODES.indexOf(opts.satMode) + 1];
+        }
+        store.set('sats', opts.sats);
         store.set('satMode', opts.satMode);
-        toast(`satellites: ${opts.satMode}`);
+        toast(opts.sats ? `satellites: ${opts.satMode}` : 'satellites off');
+        updateHint();
+      }
+      function toggleSats() {
+        opts.sats = !opts.sats;
+        store.set('sats', opts.sats);
+        toast(opts.sats ? 'satellites on' : 'satellites off');
         updateHint();
       }
       function toggleExtras() {
@@ -2090,7 +2114,10 @@
       function toggleSatOnly() {
         opts.satOnly = !opts.satOnly;
         store.set('satOnly', opts.satOnly);
-        if (opts.satOnly && opts.satMode === 'none') opts.satMode = 'all';
+        if (opts.satOnly && !opts.sats) {
+          opts.sats = true;
+          store.set('sats', true);
+        }
         if (opts.satOnly && selected && selected.type !== 'sat') select(null);
         toast(opts.satOnly ? 'only satellites' : 'whole sky');
         updateHint();
@@ -2205,6 +2232,7 @@
 
       const controlsDlg = $('controls');
       const SWITCHES = [
+        { label: 'satellites', on: () => opts.sats, act: toggleSats },
         { label: 'stars, Sun, Moon & planets', on: () => !opts.satOnly, act: toggleSatOnly },
         {
           label: 'constellation lines',
@@ -2232,8 +2260,7 @@
       const SAT_LABELS = {
         all: 'all',
         'no starlink': 'no Starlink',
-        sunlit: 'sunlit',
-        none: 'none',
+        sunlit: 'sunlit only',
       };
       // Redraw the panel's switches from the current settings.
       function updateHint() {
@@ -2246,7 +2273,9 @@
         ).join('');
         $('sat-modes').innerHTML = SAT_MODES.map(
           (m) =>
-            `<button data-mode="${m}" aria-pressed="${opts.satMode === m}">${SAT_LABELS[m]}</button>`
+            `<button data-mode="${m}" aria-pressed="${opts.satMode === m}"${
+              opts.sats ? '' : ' disabled'
+            }>${SAT_LABELS[m]}</button>`
         ).join('');
       }
       $('switches').addEventListener('click', (e) => {
@@ -2255,7 +2284,7 @@
       });
       $('sat-modes').addEventListener('click', (e) => {
         const b = e.target.closest('button[data-mode]');
-        if (!b) return;
+        if (!b || b.disabled) return;
         opts.satMode = b.dataset.mode;
         store.set('satMode', opts.satMode);
         updateHint();
@@ -2264,6 +2293,8 @@
         if (controlsDlg.open) return controlsDlg.close();
         updateHint();
         controlsDlg.showModal();
+        // Focus the panel, not its first switch, so no outline lands there.
+        controlsDlg.focus();
         updateStatus();
       }
       controlsDlg.addEventListener('click', (e) => {
