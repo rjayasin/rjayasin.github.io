@@ -458,13 +458,12 @@
             ><span class="sep">·</span>
             <span class="item"
               ><span class="hint-btn pop-anchor" id="hb-mode"
-                ><span class="key">m </span><span class="touch-only">mode: </span
-                ><span id="hb-mode-label"></span> ▾</span
+                ><b>m</b>ode: <span id="hb-mode-label"></span> ▾</span
               ></span
             ><span class="sep">·</span>
             <span class="item"
               ><span class="hint-btn" id="hb-auto"
-                ><span class="key">a </span>auto <span id="hb-auto-label">off</span></span
+                ><b>a</b>uto <span id="hb-auto-label">off</span></span
               ><span id="auto-every" hidden>
                 every
                 <input
@@ -481,14 +480,10 @@
               ></span
             ><span class="sep">·</span>
             <span class="item"
-              ><span class="hint-btn" id="hb-goog"
-                ><span class="key">g </span>google fonts</span
-              ></span
+              ><span class="hint-btn" id="hb-goog"><b>g</b>oogle fonts</span></span
             ><span class="sep">·</span>
             <span class="item"
-              ><span class="hint-btn" id="hb-viewer"
-                ><span class="key">f </span>fonts viewer</span
-              ></span
+              ><span class="hint-btn" id="hb-viewer"><b>f</b>onts viewer</span></span
             ><span class="sep">·</span>
             <span class="item"
               ><span class="hint-btn" id="hb-dark"
@@ -496,13 +491,11 @@
               ></span
             ><span class="sep">·</span>
             <span class="item"
-              ><span class="hint-btn" id="hb-sitemap"
-                ><span class="key">s </span>sitemap</span
-              ></span
+              ><span class="hint-btn" id="hb-sitemap"><b>s</b>itemap</span></span
             ><span class="sep">·</span>
             <span class="item"
               ><span class="hint-btn" id="hb-bar"
-                ><span class="key">b </span><span id="hb-bar-label">hide bar</span></span
+                ><span id="hb-bar-label">hide <b>b</b>ar</span></span
               ></span
             >
           </div>
@@ -510,9 +503,7 @@
         <div id="history-wrap">
           <span class="sep">·</span
           ><span class="item"
-            ><span class="hint-btn pop-anchor" id="hb-history"
-              ><span class="key">h </span>history ▾</span
-            ></span
+            ><span class="hint-btn pop-anchor" id="hb-history"><b>h</b>istory ▾</span></span
           >
         </div>
       </div>
@@ -1148,7 +1139,10 @@
         document.getElementById('hb-mode-label').textContent = mode;
         document.getElementById('hb-auto-label').textContent = auto ? 'on' : 'off';
         document.getElementById('auto-every').hidden = !auto;
-        document.getElementById('hb-bar-label').textContent = barShown ? 'hide bar' : 'keep bar';
+        document.getElementById('hb-bar-label').innerHTML = Common.keyLabel(
+          'b',
+          barShown ? 'hide bar' : 'keep bar'
+        );
       }
 
       function refit() {
