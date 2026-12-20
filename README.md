@@ -58,6 +58,7 @@
 - [`rows`](https://rjayasin.github.io/rows/)
 - [`tiles`](https://rjayasin.github.io/tiles/)
 - [`sky`](https://rjayasin.github.io/sky/)
+- [`axes`](https://rjayasin.github.io/axes/)
 
 `site`
 
