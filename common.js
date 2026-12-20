@@ -300,7 +300,7 @@ window.Common = window.Common || {};
     if (pinEl) {
       const label = () => {
         pinEl.querySelectorAll('.hb-pin-label').forEach((el) => {
-          el.textContent = pinned ? 'unpin bar' : 'pin bar';
+          el.innerHTML = keyLabel('p', pinned ? 'unpin bar' : 'pin bar');
         });
       };
       const toggle = () => {
@@ -434,6 +434,25 @@ window.Common = window.Common || {};
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  }
+
+  // A hint-bar label as HTML with its shortcut key in bold: the letter that
+  // starts a word ("hide <b>b</b>ar"), else its first appearance, else a bold
+  // prefix ("<b>a</b> stop") when the label doesn't contain the key.
+  function keyLabel(key, text) {
+    const t = text.toLowerCase();
+    const k = key.toLowerCase();
+    let i = -1;
+    for (let j = t.indexOf(k); j >= 0; j = t.indexOf(k, j + 1)) {
+      if (j === 0 || t[j - 1] === ' ') {
+        i = j;
+        break;
+      }
+    }
+    if (i < 0) i = t.indexOf(k);
+    if (i < 0) return `<b>${escHtml(key)}</b> ${escHtml(text)}`;
+    const end = i + key.length;
+    return `${escHtml(text.slice(0, i))}<b>${escHtml(text.slice(i, end))}</b>${escHtml(text.slice(end))}`;
   }
 
   // "MM-DD" within the current year, "YYYY-MM-DD" otherwise (commits/deploys).
@@ -812,6 +831,7 @@ window.Common = window.Common || {};
     openSitemap,
     initSitemapShortcut,
     escHtml,
+    keyLabel,
     fmtDay,
     fmtTime,
     GH: {
