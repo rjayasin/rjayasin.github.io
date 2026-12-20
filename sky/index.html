@@ -72,11 +72,22 @@
         border: 1px solid rgba(255, 255, 255, 0.08);
         border-radius: 10px;
       }
-      #status {
+      /* Status and card stack in one column, so a status that wraps onto more
+         lines pushes the card down instead of running under it. */
+      #top {
         position: fixed;
         top: calc(env(safe-area-inset-top) + 8px);
         left: calc(env(safe-area-inset-left) + 10px);
         right: calc(env(safe-area-inset-right) + 10px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        pointer-events: none;
+      }
+      #status {
+        align-self: flex-start;
+        max-width: 100%;
         color: #8a93a3;
         font-size: 11px;
         line-height: 1.5;
@@ -87,19 +98,15 @@
         color: #e0b062;
       }
       #card {
-        position: fixed;
-        left: 50%;
-        transform: translateX(-50%);
-        top: calc(env(safe-area-inset-top) + 66px);
-        width: min(360px, calc(100vw - 24px));
+        width: min(360px, 100%);
+        pointer-events: auto;
         padding: 10px 12px;
         line-height: 1.55;
         color: #ccd3de;
         transition: opacity 0.2s ease;
       }
       #card.hidden {
-        opacity: 0;
-        pointer-events: none;
+        display: none;
       }
       #card .name {
         color: #fff;
@@ -290,8 +297,10 @@
       <video id="cam" playsinline muted></video>
       <canvas id="sky"></canvas>
     </div>
-    <div id="status" class="ui"></div>
-    <div id="card" class="panel ui hidden"></div>
+    <div id="top">
+      <div id="status" class="ui"></div>
+      <div id="card" class="panel ui hidden"></div>
+    </div>
     <div id="toast" class="panel ui hidden"></div>
     <div id="hint" class="ui">
       <span id="hint-inner" class="panel"
@@ -517,7 +526,7 @@
 
       // Until the phone says where it is: the last place it did, or Los Angeles.
       let observer = store.get('loc', null);
-      let locNote = observer ? 'last known location' : 'default location (Los Angeles)';
+      let locNote = observer ? 'last known location' : 'default: Los Angeles';
       if (!observer) observer = { lat: 34.05, lon: -118.24, hKm: 0.1 };
       let declination = 0;
       function setObserver(o, note) {
@@ -831,6 +840,8 @@
             sendTrack();
             updateStatus();
           } else if (m.type === 'frame') {
+            prevFrame = frame;
+            frameAt = Date.now();
             frame = m;
             frame.pos = new Map();
             frame.up = 0;
@@ -848,22 +859,46 @@
         const i = selected && selected.type === 'sat' ? sat.byId.get(selected.key) : undefined;
         worker.postMessage({ type: 'track', index: i === undefined ? -1 : i });
       }
-      // The satellite's east/north/up direction now, slid between the worker's
-      // two samples.
-      function satDir(k, now, out) {
-        const u = Math.max(-1, Math.min(4, (now - frame.t0) / frame.step));
+      // The satellite's east/north/up direction now. The worker samples each one
+      // at two instants a second apart, stamped with the wall clock; slide
+      // between (and a little past) them. For a moment after each update, fade
+      // from where the previous update put it, so a late or slightly different
+      // update never makes it jump.
+      let prevFrame = null;
+      let frameAt = 0;
+      const BLEND_MS = 500;
+      function sampleDir(fr, k, t, out) {
+        const u = Math.max(-1, Math.min(4, (t - fr.t0) / fr.step));
+        const d = fr.dir;
+        const o = k * 6;
+        out[0] = d[o] + (d[o + 3] - d[o]) * u;
+        out[1] = d[o + 1] + (d[o + 4] - d[o + 1]) * u;
+        out[2] = d[o + 2] + (d[o + 5] - d[o + 2]) * u;
+        return out;
+      }
+      const blendTmp = [0, 0, 0];
+      function satDir(k, out) {
+        const t = Date.now();
+        sampleDir(frame, k, t, out);
+        const b = (t - frameAt) / BLEND_MS;
+        if (prevFrame && b < 1) {
+          const pk = prevFrame.pos.get(frame.idx[k]);
+          if (pk !== undefined) {
+            sampleDir(prevFrame, pk, t, blendTmp);
+            const w = 1 - b * b * (3 - 2 * b); // smoothstep: weight of the old path
+            for (let j = 0; j < 3; j++) out[j] += (blendTmp[j] - out[j]) * w;
+          }
+        }
+        const l = Math.hypot(out[0], out[1], out[2]);
+        out[0] /= l;
+        out[1] /= l;
+        out[2] /= l;
+        // Motion over one step, for the tail.
         const d = frame.dir;
         const o = k * 6;
-        const e = d[o] + (d[o + 3] - d[o]) * u;
-        const n = d[o + 1] + (d[o + 4] - d[o + 1]) * u;
-        const z = d[o + 2] + (d[o + 5] - d[o + 2]) * u;
-        const l = Math.hypot(e, n, z);
-        out[0] = e / l;
-        out[1] = n / l;
-        out[2] = z / l;
-        out[3] = (d[o + 3] - d[o]) / l;
-        out[4] = (d[o + 4] - d[o + 1]) / l;
-        out[5] = (d[o + 5] - d[o + 2]) / l;
+        out[3] = d[o + 3] - d[o];
+        out[4] = d[o + 4] - d[o + 1];
+        out[5] = d[o + 5] - d[o + 2];
         return out;
       }
       function satVisible(i, k) {
@@ -950,7 +985,14 @@
             const [x, y, z] = c.eq;
             if (Ur[0] * x + Ur[1] * y + Ur[2] * z < 0) continue;
             const p = proj(x, y, z, S);
-            if (onScreen(p, 0)) ctx.fillText(c.name.toUpperCase(), p.x, p.y);
+            if (!onScreen(p, 0)) continue;
+            if (
+              uiBoxes.some(
+                (b) => p.x > b[0] - 40 && p.x < b[2] + 40 && p.y > b[1] && p.y < b[3] + 10
+              )
+            )
+              continue;
+            ctx.fillText(c.name.toUpperCase(), p.x, p.y);
           }
         }
 
@@ -984,8 +1026,9 @@
               const d2 = (p.x - cx) ** 2 + (p.y - cy) ** 2;
               if (m < 1.6 || (d2 < center2 && m < 4)) {
                 labels.push({
-                  x: p.x + r + 4,
-                  y: p.y + 3,
+                  x: p.x,
+                  y: p.y,
+                  r: r + 3,
                   text: label[i],
                   color: '#9aa6b8',
                   pri: 5 - m,
@@ -1022,7 +1065,7 @@
           ctx.fill();
           if (b.name === 'Moon') drawMoonShadow(p, r, b);
           picks.push({ type: 'body', key: b.name, x: p.x, y: p.y, bonus: 16 });
-          labels.push({ x: p.x + r + 5, y: p.y + 4, text: b.name, color: b.color, pri: 50 });
+          labels.push({ x: p.x, y: p.y, r: r + 4, text: b.name, color: b.color, pri: 50 });
           ctx.globalAlpha = 1;
         }
 
@@ -1034,7 +1077,7 @@
           for (let k = 0; k < frame.idx.length; k++) {
             const i = frame.idx[k];
             if (!satVisible(i, k) && i !== selIdx) continue;
-            satDir(k, now, d);
+            satDir(k, d);
             if (d[2] < 0) continue;
             const p = proj(d[0], d[1], d[2]);
             if (!onScreen(p, 10)) continue;
@@ -1062,7 +1105,7 @@
             const id = sat.ids[i];
             picks.push({ type: 'sat', key: id, x, y, bonus: kind === 2 ? 14 : 8 });
             if (kind === 2) {
-              labels.push({ x: x + 6, y: y + 4, text: sat.names[i], color, pri: 40 });
+              labels.push({ x, y, r: 5, text: sat.names[i], color, pri: 40 });
             } else {
               near.push({ i, x, y, d2: (x - cx) ** 2 + (y - cy) ** 2, color });
             }
@@ -1071,8 +1114,9 @@
           for (const s of near.slice(0, 8)) {
             if (s.d2 > center2 * 1.5) break;
             labels.push({
-              x: s.x + 5,
-              y: s.y + 4,
+              x: s.x,
+              y: s.y,
+              r: 4,
               text: sat.names[s.i],
               color: s.color,
               pri: 20 - s.d2 / 1e4,
@@ -1083,15 +1127,32 @@
         // What's under the ring in the middle?
         hovered = nearest(cx, cy, 44);
         const target = selected || hovered;
-        drawLabels(labels);
+        // Keep labels off the panels, the centre ring and the target's ring.
+        const keepOut = uiBoxes.concat([[cx - 32, cy - 32, cx + 32, cy + 32]]);
+        const tp = target && picks.find((p) => p.type === target.type && p.key === target.key);
+        if (tp) keepOut.push([tp.x - 13, tp.y - 13, tp.x + 13, tp.y + 13]);
+        drawLabels(labels, keepOut);
         drawReticle(cx, cy);
         if (target) drawTarget(target, proj, cx, cy, !!selected);
         if (now - cardAt > 250) {
           cardAt = now;
           renderCard(target);
+          measureUi();
         }
       }
       let cardAt = 0;
+
+      // Screen boxes of the panels over the sky, refreshed with the card.
+      let uiBoxes = [];
+      function measureUi() {
+        const els = [statusEl, cardEl];
+        if (!$('hint').classList.contains('hidden')) els.push($('hint-inner'));
+        uiBoxes = [];
+        for (const el of els) {
+          const r = el.getBoundingClientRect();
+          if (r.width && r.height) uiBoxes.push([r.left - 4, r.top - 4, r.right + 4, r.bottom + 4]);
+        }
+      }
 
       function drawGround(V, f, cx, cy) {
         // Shade below the horizon: the screen region whose direction has up < 0.
@@ -1218,21 +1279,34 @@
         };
       }
 
-      function drawLabels(labels) {
+      // Each label goes to the right of its object, or to the left when that
+      // side is taken or off screen; it's skipped when neither side is free.
+      function drawLabels(labels, keepOut) {
         labels.sort((a, b) => b.pri - a.pri);
-        const boxes = [];
+        const boxes = keepOut.slice();
+        const free = (box) =>
+          box[0] >= 4 &&
+          box[2] <= W - 4 &&
+          box[1] >= 4 &&
+          box[3] <= H - 4 &&
+          !boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
         ctx.font = '11px ui-monospace, Menlo, monospace';
         ctx.textAlign = 'left';
         for (const l of labels) {
           const w = ctx.measureText(l.text).width;
-          const box = [l.x - 1, l.y - 10, l.x + w + 1, l.y + 3];
-          if (boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]))
-            continue;
+          const y = l.y + 4;
+          let x = l.x + l.r;
+          let box = [x - 1, y - 10, x + w + 1, y + 3];
+          if (!free(box)) {
+            x = l.x - l.r - w;
+            box = [x - 1, y - 10, x + w + 1, y + 3];
+            if (!free(box)) continue;
+          }
           boxes.push(box);
           ctx.fillStyle = 'rgba(0,0,0,0.55)';
-          ctx.fillText(l.text, l.x + 1, l.y + 1);
+          ctx.fillText(l.text, x + 1, y + 1);
           ctx.fillStyle = l.color;
-          ctx.fillText(l.text, l.x, l.y);
+          ctx.fillText(l.text, x, y);
         }
       }
 
@@ -1394,7 +1468,7 @@
             out.rows.push(['below the horizon now']);
             return out;
           }
-          const d = satDir(k, performance.now(), [0, 0, 0, 0, 0, 0]);
+          const d = satDir(k, [0, 0, 0, 0, 0, 0]);
           out.enu = [d[0], d[1], d[2]];
           out.az = azOf(d[0], d[1]);
           out.alt = Math.asin(d[2]) * DEG;
@@ -1736,7 +1810,7 @@
           },
           (err) => {
             console.warn('location', err);
-            locNote += ' · location not allowed';
+            locNote += err.code === 1 ? ' · location not allowed' : ' · location unavailable';
             updateStatus();
           },
           { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60e3 }
