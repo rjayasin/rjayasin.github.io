@@ -291,6 +291,7 @@
     </style>
     <script src="/common.js"></script>
     <script src="/sky/wmm.js?v=dev"></script>
+    <script src="/sky/kepler.js?v=dev"></script>
   </head>
   <body class="dark">
     <div id="stage">
@@ -306,6 +307,10 @@
       <span id="hint-inner" class="panel"
         ><span class="hint-btn" id="hb-help"><b>h</b> help</span> <span class="sep">·</span>
         <span class="hint-btn" id="hb-find"><b>f</b> find</span> <span class="sep">·</span>
+        <span class="hint-btn" id="hb-only"
+          ><b>o</b> <span id="hb-only-label">only satellites</span></span
+        >
+        <span class="sep">·</span>
         <span class="hint-btn" id="hb-sats"
           ><b>t</b> <span id="hb-sats-label">satellites</span></span
         >
@@ -351,7 +356,14 @@
           <dt>pinch / scroll</dt>
           <dd>with the camera: match its field of view; otherwise: zoom</dd>
           <dt><b>f</b></dt>
-          <dd>find a star, planet or satellite by name or catalogue number</dd>
+          <dd>
+            find a star, planet, asteroid, comet, meteor shower or satellite by name or catalogue
+            number
+          </dd>
+          <dt><b>o</b></dt>
+          <dd>only satellites: hide the stars, Sun, Moon, planets and everything else</dd>
+          <dt><b>a</b></dt>
+          <dd>asteroids, comets and meteor shower radiants on or off</dd>
           <dt><b>t</b></dt>
           <dd>satellites: all, without Starlink, sunlit only, or none</dd>
           <dt><b>d</b></dt>
@@ -368,8 +380,11 @@
         <p style="margin: 14px 0 0">
           Satellites: every active object in CelesTrak’s catalogue, propagated with SGP4
           (satellite.js); bright dots are in sunlight, dim ones in Earth’s shadow. Stars: HYG
-          database via d3-celestial. Sun, Moon and planets: Astronomy Engine. Compass corrected with
-          the World Magnetic Model.
+          database via d3-celestial. Sun, Moon and planets: Astronomy Engine. Asteroids (brighter
+          than magnitude 10.5) and comets (brighter than 13): orbits from JPL’s Small-Body Database
+          and Horizons. Meteor showers: radiants and dates from the IMO’s shower calendar
+          (approximate; a radiant drifts a little from night to night). Single meteors can’t be
+          predicted. Compass corrected with the World Magnetic Model.
         </p>
         <button data-close>close</button>
       </div>
@@ -518,6 +533,8 @@
         satMode: store.get('satMode', 'all'),
         extras: store.get('extras', false),
         red: store.get('red', false),
+        satOnly: store.get('satOnly', false),
+        minor: store.get('minor', true),
         // Field of view across the long side of the camera's picture.
         camFov: store.get('camFov', 68),
       };
@@ -793,7 +810,125 @@
             b.phase = ill.phase_fraction;
           } else b.mag = -26.7;
         }
+        updateMinor(t);
         updateStatus();
+      }
+
+      // ---------- asteroids, comets, meteor showers ----------
+
+      // Brightest asteroids and comets (sky/bodies.json, built from JPL by
+      // scripts/build-sky-bodies.js); drawn when brighter than these.
+      const ASTEROID_LIMIT = 10.5;
+      const COMET_LIMIT = 13;
+      let minor = []; // { name, kind, el, H/G or M1/K1, then each second: enu, mag, … }
+      let minorBuilt = '';
+      async function loadMinor() {
+        const d = await (await fetch('/sky/bodies.json')).json();
+        minorBuilt = d.built;
+        const row =
+          (kind) =>
+          ([name, q, e, i, om, w, tp, m, k]) => ({
+            name,
+            kind,
+            el: { q, e, i, om, w, tp },
+            m,
+            k,
+          });
+        minor = d.asteroids.map(row('asteroid')).concat(d.comets.map(row('comet')));
+        astroAt = 0;
+      }
+      function updateMinor(t) {
+        if (!minor.length || !self.SkyKepler) return;
+        const jd = Date.now() / 864e5 + 2440587.5;
+        const E = A.HelioVector(A.Body.Earth, t);
+        const earth = [E.x, E.y, E.z];
+        const R = Math.hypot(...earth);
+        const M = eqjToEnu;
+        const toEnu = (v) =>
+          [0, 1, 2].map((r) => M[r * 3] * v[0] + M[r * 3 + 1] * v[1] + M[r * 3 + 2] * v[2]);
+        for (const b of minor) {
+          // Where it was when the light we'd see left it.
+          let p = SkyKepler.helio(b.el, jd);
+          let g = p.map((x, j) => x - earth[j]);
+          p = SkyKepler.helio(b.el, jd - Math.hypot(...g) / 173.1446);
+          g = p.map((x, j) => x - earth[j]);
+          const delta = Math.hypot(...g);
+          const r = Math.hypot(...p);
+          const u = g.map((x) => x / delta);
+          b.enu = toEnu(u);
+          b.az = azOf(b.enu[0], b.enu[1]);
+          b.alt = Math.asin(b.enu[2]) * DEG;
+          b.r = r;
+          b.delta = delta;
+          b.mag =
+            b.kind === 'comet'
+              ? SkyKepler.cometMag(b.m, b.k, r, delta)
+              : SkyKepler.asteroidMag(b.m, b.k, r, delta, R);
+          b.con = A.Constellation(
+            wrap360(Math.atan2(u[1], u[0]) * DEG) / 15,
+            Math.asin(u[2]) * DEG
+          ).name;
+          if (b.kind === 'comet') {
+            // A tail points away from the Sun.
+            const tail = g.map((x, j) => x + (p[j] / r) * delta * 0.12);
+            const l = Math.hypot(...tail);
+            b.tail = toEnu(tail.map((x) => x / l));
+          }
+        }
+        for (const sh of SHOWERS) {
+          sh.enu = toEnu(eqVec(sh.ra, sh.dec));
+          sh.az = azOf(sh.enu[0], sh.enu[1]);
+          sh.alt = Math.asin(sh.enu[2]) * DEG;
+          sh.active = showerActive(sh);
+        }
+      }
+      const minorVisible = (b) =>
+        b.enu && b.mag < (b.kind === 'comet' ? COMET_LIMIT : ASTEROID_LIMIT);
+
+      // Major annual meteor showers: activity window and peak (month-day),
+      // radiant at the peak (J2000 degrees), zenithal hourly rate, entry speed
+      // and parent body. From the International Meteor Organization's calendar;
+      // peaks shift by about a day from year to year.
+      const SHOWERS = [
+        ['Quadrantids', '12-28', '01-12', '01-03', 230, 49, 80, 41, 'asteroid 2003 EH1'],
+        ['Lyrids', '04-14', '04-30', '04-22', 271, 34, 18, 49, 'comet C/1861 G1 (Thatcher)'],
+        ['Eta Aquariids', '04-19', '05-28', '05-06', 338, -1, 50, 66, 'comet 1P/Halley'],
+        [
+          'Southern Delta Aquariids',
+          '07-12',
+          '08-23',
+          '07-31',
+          340,
+          -16,
+          25,
+          41,
+          'comet 96P/Machholz?',
+        ],
+        ['Alpha Capricornids', '07-03', '08-15', '07-31', 306, -8, 5, 22, 'comet 169P/NEAT'],
+        ['Perseids', '07-17', '08-24', '08-12', 48, 58, 100, 59, 'comet 109P/Swift–Tuttle'],
+        ['Draconids', '10-06', '10-10', '10-08', 262, 54, 10, 20, 'comet 21P/Giacobini–Zinner'],
+        ['Southern Taurids', '09-10', '11-20', '10-10', 32, 9, 5, 27, 'comet 2P/Encke'],
+        ['Orionids', '10-02', '11-07', '10-21', 95, 16, 20, 66, 'comet 1P/Halley'],
+        ['Northern Taurids', '10-20', '12-10', '11-12', 58, 22, 5, 29, 'comet 2P/Encke'],
+        ['Leonids', '11-06', '11-30', '11-17', 152, 22, 15, 71, 'comet 55P/Tempel–Tuttle'],
+        ['Geminids', '12-04', '12-20', '12-14', 112, 33, 150, 35, 'asteroid 3200 Phaethon'],
+        ['Ursids', '12-17', '12-26', '12-22', 217, 76, 10, 33, 'comet 8P/Tuttle'],
+      ].map(([name, start, end, peak, ra, dec, zhr, speed, parent]) => ({
+        name,
+        start,
+        end,
+        peak,
+        ra,
+        dec,
+        zhr,
+        speed,
+        parent,
+      }));
+      const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+      const fmtMd = (md) => `${MONTHS[Number(md.slice(0, 2)) - 1]} ${Number(md.slice(3))}`;
+      function showerActive(sh, d = new Date()) {
+        const md = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        return sh.start <= sh.end ? md >= sh.start && md <= sh.end : md >= sh.start || md <= sh.end;
       }
 
       // ---------- satellites (worker) ----------
@@ -958,7 +1093,7 @@
         const S = mul(V, eqjToEnu);
         const Ur = eqjToEnu.slice(6, 9);
 
-        if (opts.lines && lines) {
+        if (opts.lines && lines && !opts.satOnly) {
           ctx.lineWidth = 1;
           ctx.strokeStyle = `rgba(120,150,200,${0.35 * (1 - day * 0.7)})`;
           ctx.beginPath();
@@ -1000,7 +1135,7 @@
         const scale = Math.max(0.7, Math.min(1.6, f / 600));
         const center2 = (Math.min(W, H) * 0.3) ** 2;
 
-        if (stars) {
+        if (stars && !opts.satOnly) {
           const limit = 5.5 - day * 4;
           const { eq, mag, color, label } = stars;
           for (let i = 0; i < stars.n; i++) {
@@ -1041,7 +1176,7 @@
 
         // Sun, Moon and planets.
         for (const b of BODIES) {
-          if (!b.enu) continue;
+          if (!b.enu || opts.satOnly) continue;
           const p = proj(b.enu[0], b.enu[1], b.enu[2]);
           if (!onScreen(p, 20)) continue;
           // Below the horizon: still shown, faintly, through the ground.
@@ -1067,6 +1202,73 @@
           picks.push({ type: 'body', key: b.name, x: p.x, y: p.y, bonus: 16 });
           labels.push({ x: p.x, y: p.y, r: r + 4, text: b.name, color: b.color, pri: 50 });
           ctx.globalAlpha = 1;
+        }
+
+        // Asteroids (small diamonds), comets (fuzzy, with a tail) and the
+        // radiants of meteor showers active tonight (starbursts).
+        if (opts.minor && !opts.satOnly) {
+          for (const b of minor) {
+            if (!minorVisible(b) || b.alt < -1) continue;
+            const p = proj(b.enu[0], b.enu[1], b.enu[2]);
+            if (!onScreen(p, 10)) continue;
+            const x = p.x;
+            const y = p.y;
+            if (b.kind === 'comet') {
+              const t = b.tail && proj(b.tail[0], b.tail[1], b.tail[2]);
+              if (t) {
+                const g = ctx.createLinearGradient(x, y, t.x, t.y);
+                g.addColorStop(0, 'rgba(150,230,215,0.7)');
+                g.addColorStop(1, 'rgba(150,230,215,0)');
+                ctx.strokeStyle = g;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(t.x, t.y);
+                ctx.stroke();
+              }
+              ctx.fillStyle = '#9fe3d6';
+              ctx.beginPath();
+              ctx.arc(x, y, 3, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              ctx.strokeStyle = '#e2cf98';
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(x, y - 4);
+              ctx.lineTo(x + 4, y);
+              ctx.lineTo(x, y + 4);
+              ctx.lineTo(x - 4, y);
+              ctx.closePath();
+              ctx.stroke();
+            }
+            const color = b.kind === 'comet' ? '#9fe3d6' : '#e2cf98';
+            picks.push({ type: 'minor', key: b.name, x, y, bonus: 10 });
+            labels.push({ x, y, r: 6, text: b.name, color, pri: 30 - b.mag });
+          }
+          for (const sh of SHOWERS) {
+            if (!sh.active || !sh.enu || sh.alt < -1) continue;
+            const p = proj(sh.enu[0], sh.enu[1], sh.enu[2]);
+            if (!onScreen(p, 10)) continue;
+            ctx.strokeStyle = '#ffb3c6';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            for (let a = 0; a < 8; a++) {
+              const c = Math.cos((a * Math.PI) / 4);
+              const sn = Math.sin((a * Math.PI) / 4);
+              ctx.moveTo(p.x + c * 4, p.y + sn * 4);
+              ctx.lineTo(p.x + c * 10, p.y + sn * 10);
+            }
+            ctx.stroke();
+            picks.push({ type: 'shower', key: sh.name, x: p.x, y: p.y, bonus: 10 });
+            labels.push({
+              x: p.x,
+              y: p.y,
+              r: 11,
+              text: `${sh.name} radiant`,
+              color: '#ffb3c6',
+              pri: 35,
+            });
+          }
         }
 
         // Satellites, each with a short tail along its path.
@@ -1448,6 +1650,57 @@
             rows: [[`mag ${stars.mag[i].toFixed(2)}`, con && `in ${con}`, `HIP ${stars.hip[i]}`]],
           };
         }
+        if (t.type === 'minor') {
+          const b = minor.find((b) => b.name === t.key);
+          if (!b || !b.enu) return null;
+          const seen =
+            b.mag < 6.5
+              ? 'visible to the eye in a dark sky'
+              : b.mag < 9.5
+                ? 'needs binoculars'
+                : b.mag < 14
+                  ? 'needs a telescope'
+                  : 'too faint for most telescopes now';
+          return {
+            name: b.name,
+            tag: b.kind,
+            color: b.kind === 'comet' ? '#9fe3d6' : '#e2cf98',
+            enu: b.enu,
+            az: b.az,
+            alt: b.alt,
+            rows: [
+              [`mag ${b.mag.toFixed(1)}`, seen],
+              [`${b.delta.toFixed(2)} au from Earth`, `${b.r.toFixed(2)} au from the Sun`],
+              [`in ${b.con}`, minorBuilt && `orbit from JPL, ${minorBuilt}`],
+            ],
+          };
+        }
+        if (t.type === 'shower') {
+          const sh = SHOWERS.find((s) => s.name === t.key);
+          if (!sh || !sh.enu) return null;
+          return {
+            name: sh.name,
+            tag: 'meteor shower',
+            color: '#ffb3c6',
+            enu: sh.enu,
+            az: sh.az,
+            alt: sh.alt,
+            rows: [
+              [
+                sh.active ? 'active now' : 'not active now',
+                `${fmtMd(sh.start)} – ${fmtMd(sh.end)}`,
+                `peak ~${fmtMd(sh.peak)}`,
+              ],
+              [`up to ~${sh.zhr} an hour at the peak, dark sky`, `${sh.speed} km/s`],
+              [`from ${sh.parent}`],
+              [
+                sh.alt > 0
+                  ? 'meteors streak anywhere, but trace back to here'
+                  : 'radiant below the horizon: few meteors now',
+              ],
+            ],
+          };
+        }
         if (t.type === 'sat') {
           const i = sat.byId.get(t.key);
           if (i === undefined) return null;
@@ -1701,6 +1954,8 @@
         else if (k === 'm') toggleMotion();
         else if (k === 'c') toggleCamera();
         else if (k === 'r') toggleRed();
+        else if (k === 'o') toggleSatOnly();
+        else if (k === 'a') toggle('minor', 'asteroids, comets & meteor showers');
         else if (k === 'escape' && selected) select(null);
       });
       document.addEventListener('keyup', (e) => held.delete(e.key));
@@ -1734,6 +1989,14 @@
         toast(useMotion ? 'following the phone' : 'looking around by hand');
         updateHint();
         updateStatus();
+      }
+      function toggleSatOnly() {
+        opts.satOnly = !opts.satOnly;
+        store.set('satOnly', opts.satOnly);
+        if (opts.satOnly && opts.satMode === 'none') opts.satMode = 'all';
+        if (opts.satOnly && selected && selected.type !== 'sat') select(null);
+        toast(opts.satOnly ? 'only satellites' : 'whole sky');
+        updateHint();
       }
       function toggleRed() {
         opts.red = !opts.red;
@@ -1843,6 +2106,7 @@
 
       function updateHint() {
         $('hb-sats-label').textContent = `satellites: ${opts.satMode}`;
+        $('hb-only-label').textContent = opts.satOnly ? 'whole sky' : 'only satellites';
         $('hb-motion-label').textContent = useMotion ? 'motion on' : 'motion off';
         $('hb-motion').style.display = sensor.live ? '' : 'none';
         $('hb-motion').previousElementSibling.style.display = sensor.live ? '' : 'none';
@@ -1858,6 +2122,7 @@
       $('hb-lines').addEventListener('click', () => toggle('lines', 'constellation lines'));
       $('hb-motion').addEventListener('click', toggleMotion);
       $('hb-red').addEventListener('click', toggleRed);
+      $('hb-only').addEventListener('click', toggleSatOnly);
 
       const findDlg = $('find');
       const findInput = $('find-input');
@@ -1882,7 +2147,7 @@
         const where = (alt) =>
           alt === undefined ? '' : alt >= 0 ? `up ${Math.round(alt)}°` : 'below horizon';
         const rankOf = (name) => (name === q ? 0 : name.startsWith(q) ? 1 : 2);
-        for (const b of BODIES) {
+        for (const b of opts.satOnly ? [] : BODIES) {
           const n = b.name.toLowerCase();
           if (!q || n.includes(q)) {
             const meta = where(b.alt);
@@ -1893,7 +2158,26 @@
           // Satellites by catalogue number, a few nicknames, or name.
           const num = /^\d+$/.test(q) ? Number(q) : null;
           const alias = { iss: 'iss (zarya)', hubble: 'hst', tiangong: 'css (tianhe)' }[q];
-          if (stars) {
+          if (!opts.satOnly) {
+            for (const b of minor) {
+              const n = b.name.toLowerCase();
+              if (!n.includes(q)) continue;
+              const meta = `${b.kind} ${b.mag === undefined ? '' : b.mag.toFixed(1)}`;
+              out.push({ t: { type: 'minor', key: b.name }, name: b.name, meta, rank: rankOf(n) });
+            }
+            for (const sh of SHOWERS) {
+              const n = sh.name.toLowerCase();
+              if (!n.includes(q) && !'meteor shower'.includes(q)) continue;
+              const meta = sh.active ? 'meteors · active' : `meteors · ${fmtMd(sh.peak)}`;
+              out.push({
+                t: { type: 'shower', key: sh.name },
+                name: sh.name,
+                meta,
+                rank: rankOf(n),
+              });
+            }
+          }
+          if (stars && !opts.satOnly) {
             for (let i = 0; i < stars.n; i++) {
               const l = stars.label[i];
               const n = l.toLowerCase();
@@ -1971,6 +2255,7 @@
       updateStatus();
       requestAnimationFrame(draw);
       loadStars().catch((err) => console.error('stars', err));
+      loadMinor().catch((err) => console.error('bodies', err));
       Common.loadScript(ASTRONOMY_URL)
         .then(() => {
           A = window.Astronomy;

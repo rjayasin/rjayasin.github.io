@@ -3,7 +3,7 @@ PRETTIER := npx --yes prettier@$(PRETTIER_VERSION)
 HTML_VALIDATE_VERSION := 11.5.3
 HTML_VALIDATE := npx --yes html-validate@$(HTML_VALIDATE_VERSION)
 
-.PHONY: format format-check html-check syntax-check readme-check check sitemap readme til fonts-added clueward-test sky-stars
+.PHONY: format format-check html-check syntax-check readme-check check sitemap readme til fonts-added clueward-test sky-stars sky-bodies
 
 format:
 	$(PRETTIER) --write .
@@ -45,3 +45,8 @@ clueward-test:
 # Rebuilds sky/stars.json (the /sky/ star catalogue) from d3-celestial's data.
 sky-stars:
 	node scripts/build-sky-stars.js
+
+# Rebuilds sky/bodies.json (asteroids and comets for /sky/) from JPL; rerun every
+# few months so newly bright comets appear and orbits stay fresh.
+sky-bodies:
+	node scripts/build-sky-bodies.js
