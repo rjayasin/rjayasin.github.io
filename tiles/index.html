@@ -376,9 +376,7 @@
           [2, 2],
         ],
       ];
-      LAYOUTS[Math.floor(Math.random() * LAYOUTS.length)].forEach(([c, r]) =>
-        addTile(c, r, false)
-      );
+      LAYOUTS[Math.floor(Math.random() * LAYOUTS.length)].forEach(([c, r]) => addTile(c, r, false));
 
       const BOUNCE_MS = 1100;
       const BOUNCE_W = 9.5;
