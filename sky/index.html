@@ -1,0 +1,1912 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#000000" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Ruvan / sky</title>
+    <link rel="icon" id="favicon" />
+    <link rel="stylesheet" href="/common.css" />
+    <style>
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+      body {
+        background: #000;
+        color: #ddd;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        font-family:
+          ui-monospace,
+          SFMono-Regular,
+          SF Mono,
+          Menlo,
+          Consolas,
+          Liberation Mono,
+          monospace;
+        font-size: 12px;
+      }
+      /* Night mode: everything in dim red, to keep eyes dark-adapted. */
+      body.red #stage,
+      body.red .ui {
+        filter: grayscale(1) sepia(1) saturate(6) hue-rotate(-45deg) brightness(0.75);
+      }
+      #stage {
+        position: fixed;
+        inset: 0;
+        background: radial-gradient(ellipse at 50% 120%, #0b1424 0%, #04060b 60%, #000 100%);
+      }
+      #cam {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: none;
+      }
+      body.camera #cam {
+        display: block;
+      }
+      #sky {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .panel {
+        background: rgba(10, 12, 18, 0.72);
+        -webkit-backdrop-filter: blur(8px);
+        backdrop-filter: blur(8px);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 10px;
+      }
+      #status {
+        position: fixed;
+        top: calc(env(safe-area-inset-top) + 8px);
+        left: calc(env(safe-area-inset-left) + 10px);
+        right: calc(env(safe-area-inset-right) + 10px);
+        color: #8a93a3;
+        font-size: 11px;
+        line-height: 1.5;
+        pointer-events: none;
+        text-shadow: 0 1px 2px #000;
+      }
+      #status .warn {
+        color: #e0b062;
+      }
+      #card {
+        position: fixed;
+        left: 50%;
+        transform: translateX(-50%);
+        top: calc(env(safe-area-inset-top) + 66px);
+        width: min(360px, calc(100vw - 24px));
+        padding: 10px 12px;
+        line-height: 1.55;
+        color: #ccd3de;
+        transition: opacity 0.2s ease;
+      }
+      #card.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #card .name {
+        color: #fff;
+        font-size: 14px;
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+      }
+      #card .name .tag {
+        font-size: 10px;
+        padding: 1px 6px;
+        border-radius: 8px;
+        border: 1px solid currentColor;
+        opacity: 0.8;
+        white-space: nowrap;
+      }
+      #card .sub {
+        color: #8a93a3;
+      }
+      #card .row span + span::before {
+        content: ' · ';
+        color: #555c68;
+      }
+      #card a {
+        color: #9cc3ff;
+      }
+      #toast {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, 44px);
+        padding: 4px 10px;
+        color: #ddd;
+        transition: opacity 0.3s ease;
+        pointer-events: none;
+        white-space: nowrap;
+      }
+      #toast.hidden {
+        opacity: 0;
+      }
+      #start {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.55);
+        z-index: 5;
+      }
+      #start[hidden] {
+        display: none;
+      }
+      #start .panel {
+        width: min(340px, calc(100vw - 32px));
+        padding: 20px 22px 18px;
+        line-height: 1.6;
+      }
+      #start h1 {
+        font-size: 13px;
+        font-weight: normal;
+        color: #fff;
+        margin-bottom: 6px;
+      }
+      #start p {
+        color: #8a93a3;
+        margin-bottom: 14px;
+      }
+      #start .buttons {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+        align-items: center;
+      }
+      button.btn {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 1px solid currentColor;
+        border-radius: 6px;
+        padding: 6px 14px;
+        cursor: pointer;
+      }
+      button.btn.primary {
+        color: #000;
+        background: #dfe6f0;
+        border-color: #dfe6f0;
+      }
+      button.link {
+        font: inherit;
+        color: #8a93a3;
+        background: none;
+        border: none;
+        cursor: pointer;
+        text-decoration: underline;
+        text-decoration-style: dotted;
+        text-underline-offset: 2px;
+      }
+      #hint {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: calc(env(safe-area-inset-bottom) + 10px);
+        text-align: center;
+        color: #8a93a3;
+        transition: opacity 0.4s ease;
+        z-index: 3;
+      }
+      #hint-inner {
+        display: inline-block;
+        padding: 6px 10px;
+        line-height: 2;
+        max-width: calc(100vw - 20px);
+      }
+      #hint.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #hint .hint-btn {
+        cursor: pointer;
+        text-decoration: underline;
+        text-decoration-style: dotted;
+        text-underline-offset: 2px;
+        white-space: nowrap;
+      }
+      #hint .hint-btn:hover {
+        color: #fff;
+      }
+      #hint .sep {
+        color: #444b57;
+      }
+      #hint-zone {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: calc(env(safe-area-inset-bottom) + 64px);
+        z-index: 2;
+      }
+      #find .help-modal-inner {
+        padding-bottom: 12px;
+      }
+      #find input {
+        width: 100%;
+        font: inherit;
+        font-size: 16px;
+        color: inherit;
+        background: transparent;
+        border: none;
+        border-bottom: 1px dotted currentColor;
+        outline: none;
+        padding: 4px 0;
+        margin-bottom: 8px;
+      }
+      #find ul {
+        list-style: none;
+        max-height: min(50vh, 360px);
+        overflow-y: auto;
+      }
+      #find li {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 6px 0;
+        cursor: pointer;
+        border-bottom: 1px solid rgba(128, 128, 128, 0.15);
+      }
+      #find li:hover,
+      #find li.active {
+        color: #fff;
+      }
+      #find li .meta {
+        color: #888;
+        white-space: nowrap;
+      }
+      #find .empty {
+        color: #888;
+        padding: 6px 0;
+      }
+      .help-modal dd small {
+        color: #888;
+      }
+    </style>
+    <script src="/common.js"></script>
+    <script src="/sky/wmm.js?v=dev"></script>
+  </head>
+  <body class="dark">
+    <div id="stage">
+      <video id="cam" playsinline muted></video>
+      <canvas id="sky"></canvas>
+    </div>
+    <div id="status" class="ui"></div>
+    <div id="card" class="panel ui hidden"></div>
+    <div id="toast" class="panel ui hidden"></div>
+    <div id="hint" class="ui">
+      <span id="hint-inner" class="panel"
+        ><span class="hint-btn" id="hb-help"><b>h</b> help</span> <span class="sep">·</span>
+        <span class="hint-btn" id="hb-find"><b>f</b> find</span> <span class="sep">·</span>
+        <span class="hint-btn" id="hb-sats"
+          ><b>t</b> <span id="hb-sats-label">satellites</span></span
+        >
+        <span class="sep">·</span>
+        <span class="hint-btn" id="hb-lines"><b>l</b> lines</span> <span class="sep">·</span>
+        <span class="hint-btn" id="hb-motion"
+          ><b>m</b> <span id="hb-motion-label">motion</span></span
+        >
+        <span class="sep">·</span> <span class="hint-btn" id="hb-red"><b>r</b> red</span></span
+      >
+    </div>
+    <div id="hint-zone"></div>
+    <div id="start" class="ui">
+      <div class="panel">
+        <h1>sky</h1>
+        <p>
+          Hold your phone up to the sky to name the stars, planets and every tracked satellite
+          you’re pointing at. It needs the camera, motion sensors and your location, which stay on
+          your phone.
+        </p>
+        <div class="buttons">
+          <button class="link" id="browse">just browse</button>
+          <button class="btn primary" id="go">start</button>
+        </div>
+      </div>
+    </div>
+    <dialog class="help-modal" id="help" aria-labelledby="help-title">
+      <div class="help-modal-inner">
+        <h2 id="help-title">sky</h2>
+        <p>
+          A sky map that follows your phone. The object nearest the ring in the middle is described
+          at the top; tap anything to lock onto it, and an arrow points the way when it’s off
+          screen.
+        </p>
+        <dl>
+          <dt>tap</dt>
+          <dd>lock onto the nearest object (tap empty sky to let go)</dd>
+          <dt>drag sideways</dt>
+          <dd>
+            with motion on: turn the map to line it up with the real sky
+            <small>(double-tap to undo)</small>; otherwise: look around
+          </dd>
+          <dt>pinch / scroll</dt>
+          <dd>with the camera: match its field of view; otherwise: zoom</dd>
+          <dt><b>f</b></dt>
+          <dd>find a star, planet or satellite by name or catalogue number</dd>
+          <dt><b>t</b></dt>
+          <dd>satellites: all, without Starlink, sunlit only, or none</dd>
+          <dt><b>d</b></dt>
+          <dd>also load the large debris clouds</dd>
+          <dt><b>l</b> / <b>g</b></dt>
+          <dd>constellation lines / altitude–azimuth grid</dd>
+          <dt><b>m</b> / <b>c</b></dt>
+          <dd>motion sensors / camera on or off</dd>
+          <dt><b>r</b></dt>
+          <dd>red night mode</dd>
+          <dt><b>←</b> <b>→</b> <b>↑</b> <b>↓</b> <b>+</b> <b>−</b></dt>
+          <dd>look around and zoom</dd>
+        </dl>
+        <p style="margin: 14px 0 0">
+          Satellites: every active object in CelesTrak’s catalogue, propagated with SGP4
+          (satellite.js); bright dots are in sunlight, dim ones in Earth’s shadow. Stars: HYG
+          database via d3-celestial. Sun, Moon and planets: Astronomy Engine. Compass corrected with
+          the World Magnetic Model.
+        </p>
+        <button data-close>close</button>
+      </div>
+    </dialog>
+    <dialog class="help-modal" id="find" aria-label="Find">
+      <div class="help-modal-inner">
+        <input
+          id="find-input"
+          type="search"
+          placeholder="ISS, Jupiter, Vega, 25544…"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+        />
+        <ul id="find-list"></ul>
+      </div>
+    </dialog>
+    <script>
+      Common.paintFavicon({ glyph: '🛰️', fontSize: 48, transparent: true });
+      Common.initSitemapShortcut();
+
+      const RAD = Math.PI / 180;
+      const DEG = 180 / Math.PI;
+      const ASTRONOMY_URL =
+        'https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js';
+
+      const $ = (id) => document.getElementById(id);
+      const canvas = $('sky');
+      const ctx = canvas.getContext('2d');
+      const video = $('cam');
+      const statusEl = $('status');
+      const cardEl = $('card');
+      const toastEl = $('toast');
+
+      // ---------- small vector / matrix helpers (3×3, row-major) ----------
+
+      function mul(a, b) {
+        const o = new Array(9);
+        for (let i = 0; i < 3; i++) {
+          for (let j = 0; j < 3; j++) {
+            o[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j];
+          }
+        }
+        return o;
+      }
+      const transpose = (m) => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
+      function rotX(t) {
+        const c = Math.cos(t);
+        const s = Math.sin(t);
+        return [1, 0, 0, 0, c, -s, 0, s, c];
+      }
+      function rotY(t) {
+        const c = Math.cos(t);
+        const s = Math.sin(t);
+        return [c, 0, s, 0, 1, 0, -s, 0, c];
+      }
+      function rotZ(t) {
+        const c = Math.cos(t);
+        const s = Math.sin(t);
+        return [c, -s, 0, s, c, 0, 0, 0, 1];
+      }
+      // Rotation matrix to quaternion [w, x, y, z] and back, for smoothing.
+      function matToQuat(m) {
+        const tr = m[0] + m[4] + m[8];
+        let w, x, y, z;
+        if (tr > 0) {
+          const s = Math.sqrt(tr + 1) * 2;
+          w = s / 4;
+          x = (m[7] - m[5]) / s;
+          y = (m[2] - m[6]) / s;
+          z = (m[3] - m[1]) / s;
+        } else if (m[0] > m[4] && m[0] > m[8]) {
+          const s = Math.sqrt(1 + m[0] - m[4] - m[8]) * 2;
+          w = (m[7] - m[5]) / s;
+          x = s / 4;
+          y = (m[1] + m[3]) / s;
+          z = (m[2] + m[6]) / s;
+        } else if (m[4] > m[8]) {
+          const s = Math.sqrt(1 + m[4] - m[0] - m[8]) * 2;
+          w = (m[2] - m[6]) / s;
+          x = (m[1] + m[3]) / s;
+          y = s / 4;
+          z = (m[5] + m[7]) / s;
+        } else {
+          const s = Math.sqrt(1 + m[8] - m[0] - m[4]) * 2;
+          w = (m[3] - m[1]) / s;
+          x = (m[2] + m[6]) / s;
+          y = (m[5] + m[7]) / s;
+          z = s / 4;
+        }
+        return [w, x, y, z];
+      }
+      function quatToMat([w, x, y, z]) {
+        return [
+          1 - 2 * (y * y + z * z),
+          2 * (x * y - z * w),
+          2 * (x * z + y * w),
+          2 * (x * y + z * w),
+          1 - 2 * (x * x + z * z),
+          2 * (y * z - x * w),
+          2 * (x * z - y * w),
+          2 * (y * z + x * w),
+          1 - 2 * (x * x + y * y),
+        ];
+      }
+      function nlerp(a, b, t) {
+        const dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+        const s = dot < 0 ? -1 : 1;
+        const q = a.map((v, i) => v + (s * b[i] - v) * t);
+        const n = Math.hypot(...q);
+        return q.map((v) => v / n);
+      }
+      const wrap360 = (d) => ((d % 360) + 360) % 360;
+      const wrap180 = (d) => wrap360(d + 180) - 180;
+      const enuFromAzEl = (az, el) => [
+        Math.cos(el * RAD) * Math.sin(az * RAD),
+        Math.cos(el * RAD) * Math.cos(az * RAD),
+        Math.sin(el * RAD),
+      ];
+      const azOf = (e, n) => wrap360(Math.atan2(e, n) * DEG);
+      const POINTS = 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split(' ');
+      const compassPoint = (az) => POINTS[Math.round(wrap360(az) / 22.5) % 16];
+      const fmtInt = (n) => Math.round(n).toLocaleString('en-US');
+
+      // ---------- settings ----------
+
+      const store = {
+        get(k, d) {
+          try {
+            const v = localStorage.getItem('sky-' + k);
+            return v === null ? d : JSON.parse(v);
+          } catch {
+            return d;
+          }
+        },
+        set(k, v) {
+          try {
+            localStorage.setItem('sky-' + k, JSON.stringify(v));
+          } catch {}
+        },
+      };
+      const SAT_MODES = ['all', 'no starlink', 'sunlit', 'none'];
+      const opts = {
+        lines: store.get('lines', true),
+        grid: store.get('grid', false),
+        satMode: store.get('satMode', 'all'),
+        extras: store.get('extras', false),
+        red: store.get('red', false),
+        // Field of view across the long side of the camera's picture.
+        camFov: store.get('camFov', 68),
+      };
+
+      // ---------- observer ----------
+
+      // Until the phone says where it is: the last place it did, or Los Angeles.
+      let observer = store.get('loc', null);
+      let locNote = observer ? 'last known location' : 'default location (Los Angeles)';
+      if (!observer) observer = { lat: 34.05, lon: -118.24, hKm: 0.1 };
+      let declination = 0;
+      function setObserver(o, note) {
+        observer = o;
+        locNote = note;
+        declination = self.SkyWMM ? SkyWMM.declination(o.lat, o.lon, o.hKm, new Date()) : 0;
+        if (worker && workerReady) worker.postMessage({ type: 'observer', ...observer });
+        astroAt = 0;
+      }
+
+      // ---------- view state ----------
+
+      let W = 0;
+      let H = 0;
+      let dpr = 1;
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 3);
+        W = window.innerWidth;
+        H = window.innerHeight;
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      // Look-around view: azimuth and altitude of the centre, vertical field of view.
+      const manual = { az: store.get('az', 180), alt: store.get('alt', 35), fov: 70 };
+      let useMotion = true; // follow the phone when its sensors report
+      let cameraOn = false;
+      let selected = null; // { type, key }
+      let hovered = null;
+
+      // Device orientation, as last reported.
+      const sensor = {
+        live: false,
+        absolute: false,
+        alpha: 0,
+        beta: 0,
+        gamma: 0,
+        heading: null, // iOS: degrees clockwise from magnetic north
+        accuracy: -1,
+        offset: null, // true azimuth minus the gyroscope's arbitrary one
+        calibrated: false,
+        lastAt: 0,
+      };
+      let nudge = 0; // the user's own turn of the map, degrees
+      let smoothQ = null;
+
+      function screenAngle() {
+        if (screen.orientation && typeof screen.orientation.angle === 'number')
+          return screen.orientation.angle;
+        return typeof window.orientation === 'number' ? window.orientation : 0;
+      }
+
+      // Device frame (x right, y up the screen, z out of it) to east/north/up,
+      // from the W3C Euler angles, before any compass correction.
+      const deviceMatrix = (a, b, g) => mul(mul(rotZ(a * RAD), rotX(b * RAD)), rotY(g * RAD));
+      // Turn the world by `deg` clockwise about the zenith (azimuths grow by deg).
+      function yawMatrix(deg) {
+        const c = Math.cos(deg * RAD);
+        const s = Math.sin(deg * RAD);
+        return [c, s, 0, -s, c, 0, 0, 0, 1];
+      }
+
+      function onOrientation(e) {
+        if (e.alpha === null || e.beta === null) return;
+        const absolute = e.type === 'deviceorientationabsolute' || e.absolute === true;
+        // Prefer the absolute stream once it's flowing (Android); iOS has only
+        // the relative one plus a compass heading.
+        if (sensor.absolute && !absolute) return;
+        sensor.absolute = absolute;
+        sensor.alpha = e.alpha;
+        sensor.beta = e.beta;
+        sensor.gamma = e.gamma || 0;
+        sensor.lastAt = performance.now();
+        if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) {
+          sensor.heading = e.webkitCompassHeading;
+          sensor.accuracy = e.webkitCompassAccuracy;
+          learnOffset();
+        }
+        if (!sensor.live) {
+          sensor.live = true;
+          updateHint();
+        }
+      }
+
+      // iOS's gyroscope angles start from an arbitrary heading, so learn the
+      // turn that lines them up with the compass. The compass reads the
+      // direction of the top of the phone when it's flat and of the camera when
+      // it's upright, and the two agree while the phone is tipped between the
+      // two, so only learn there; pointing up at the sky, hold what was learnt.
+      function learnOffset() {
+        const R = deviceMatrix(sensor.alpha, sensor.beta, sensor.gamma);
+        const camE = -R[2];
+        const camN = -R[5];
+        const camU = -R[8];
+        const tipped = sensor.beta > 10 && sensor.beta < 80 && Math.abs(sensor.gamma) < 25;
+        if (!tipped && sensor.calibrated) return;
+        if (Math.hypot(camE, camN) < 0.2) return;
+        const relAz = azOf(camE, camN);
+        const want = wrap180(sensor.heading + declination - relAz);
+        if (sensor.offset === null) sensor.offset = want;
+        else {
+          const k = tipped ? 0.08 : 0.3;
+          sensor.offset = wrap180(sensor.offset + wrap180(want - sensor.offset) * k);
+        }
+        if (tipped && !sensor.calibrated) {
+          sensor.calibrated = true;
+          updateStatus();
+        }
+      }
+
+      const motionActive = () =>
+        useMotion && sensor.live && performance.now() - sensor.lastAt < 1500;
+
+      // East/north/up to screen (x right, y up, z towards the viewer); the
+      // camera looks down −z.
+      function viewMatrix(dt) {
+        if (motionActive()) {
+          let R = deviceMatrix(sensor.alpha, sensor.beta, sensor.gamma);
+          let yaw = nudge;
+          if (sensor.absolute) yaw += declination;
+          else if (sensor.offset !== null) yaw += sensor.offset;
+          R = mul(yawMatrix(yaw), R);
+          const q = matToQuat(R);
+          smoothQ = smoothQ ? nlerp(smoothQ, q, 1 - Math.exp(-dt / 0.07)) : q;
+          const S = rotZ(screenAngle() * RAD);
+          return mul(S, transpose(quatToMat(smoothQ)));
+        }
+        smoothQ = null;
+        const look = enuFromAzEl(manual.az, manual.alt);
+        const right = [Math.cos(manual.az * RAD), -Math.sin(manual.az * RAD), 0];
+        const up = [
+          right[1] * look[2] - right[2] * look[1],
+          right[2] * look[0] - right[0] * look[2],
+          right[0] * look[1] - right[1] * look[0],
+        ];
+        return [...right, ...up, -look[0], -look[1], -look[2]];
+      }
+
+      // Focal length in CSS pixels.
+      function focal() {
+        if (cameraOn && video.videoWidth) {
+          const vw = video.videoWidth;
+          const vh = video.videoHeight;
+          const fv = Math.max(vw, vh) / 2 / Math.tan((opts.camFov / 2) * RAD);
+          return fv * Math.max(W / vw, H / vh);
+        }
+        return H / 2 / Math.tan((manual.fov / 2) * RAD);
+      }
+
+      // ---------- stars ----------
+
+      let stars = null; // { n, eq: Float32Array(3n), mag, bv, label, hip }
+      let lines = null; // [{ abbr, eq: Float32Array }]
+      let conNames = []; // [{ abbr, name, eq }]
+      const eqVec = (ra, dec) => [
+        Math.cos(dec * RAD) * Math.cos(ra * RAD),
+        Math.cos(dec * RAD) * Math.sin(ra * RAD),
+        Math.sin(dec * RAD),
+      ];
+      async function loadStars() {
+        const res = await fetch('/sky/stars.json');
+        const d = await res.json();
+        const n = d.stars.length;
+        const eq = new Float32Array(n * 3);
+        const mag = new Float32Array(n);
+        const color = [];
+        const label = [];
+        const hip = [];
+        d.stars.forEach(([ra, dec, m, bv, name, id], i) => {
+          eq.set(eqVec(ra, dec), i * 3);
+          mag[i] = m;
+          color.push(starColor(bv));
+          label.push(name);
+          hip.push(id);
+        });
+        stars = { n, eq, mag, color, label, hip };
+        lines = Object.entries(d.lines).flatMap(([abbr, segs]) =>
+          segs.map((seg) => {
+            const v = new Float32Array((seg.length / 2) * 3);
+            for (let i = 0; i < seg.length; i += 2) v.set(eqVec(seg[i], seg[i + 1]), (i / 2) * 3);
+            return { abbr, eq: v };
+          })
+        );
+        conNames = Object.entries(d.names).map(([abbr, [name, ra, dec]]) => ({
+          abbr,
+          name,
+          eq: eqVec(ra, dec),
+        }));
+        conByAbbr = Object.fromEntries(conNames.map((c) => [c.abbr, c.name]));
+      }
+      let conByAbbr = {};
+      // B−V colour index to a tint: blue-white to orange-red.
+      function starColor(bv) {
+        const t = Math.max(0, Math.min(1, (bv + 0.3) / 2.0));
+        const stops = [
+          [0, [170, 191, 255]],
+          [0.25, [235, 240, 255]],
+          [0.45, [255, 244, 225]],
+          [0.7, [255, 210, 150]],
+          [1, [255, 170, 110]],
+        ];
+        let i = 1;
+        while (i < stops.length - 1 && stops[i][0] < t) i++;
+        const [t0, c0] = stops[i - 1];
+        const [t1, c1] = stops[i];
+        const u = (t - t0) / (t1 - t0);
+        const c = c0.map((v, k) => Math.round(v + (c1[k] - v) * u));
+        return `rgb(${c[0]},${c[1]},${c[2]})`;
+      }
+
+      // ---------- Sun, Moon, planets (Astronomy Engine) ----------
+
+      const BODIES = [
+        { name: 'Sun', color: '#ffd76a', r: 9 },
+        { name: 'Moon', color: '#e8e4d8', r: 8 },
+        { name: 'Mercury', color: '#c9b9a6', r: 3 },
+        { name: 'Venus', color: '#fff3c4', r: 4.5 },
+        { name: 'Mars', color: '#ff9a6b', r: 3.5 },
+        { name: 'Jupiter', color: '#f3dcb5', r: 4.5 },
+        { name: 'Saturn', color: '#e9d38f', r: 4 },
+        { name: 'Uranus', color: '#a8e6ef', r: 2.5 },
+        { name: 'Neptune', color: '#8fb0ff', r: 2.5 },
+      ];
+      let A = null; // Astronomy Engine
+      let eqjToEnu = null; // J2000 equatorial to east/north/up, refreshed each second
+      let astroAt = 0;
+      function updateAstro(now) {
+        if (!A || now - astroAt < 1000) return;
+        astroAt = now;
+        const t = A.MakeTime(new Date());
+        const obs = new A.Observer(observer.lat, observer.lon, observer.hKm * 1000);
+        // Columns are the images of the J2000 axes in the horizontal frame
+        // (x north, y west, z up); reorder to east, north, up.
+        const R = A.Rotation_EQJ_HOR(t, obs);
+        const cols = [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1],
+        ].map(([x, y, z]) => A.RotateVector(R, new A.Vector(x, y, z, t)));
+        eqjToEnu = [
+          -cols[0].y,
+          -cols[1].y,
+          -cols[2].y,
+          cols[0].x,
+          cols[1].x,
+          cols[2].x,
+          cols[0].z,
+          cols[1].z,
+          cols[2].z,
+        ];
+        for (const b of BODIES) {
+          const eq = A.Equator(b.name, t, obs, true, true);
+          const hor = A.Horizon(t, obs, eq.ra, eq.dec, 'normal');
+          b.az = hor.azimuth;
+          b.alt = hor.altitude;
+          b.enu = enuFromAzEl(hor.azimuth, hor.altitude);
+          b.dist = eq.dist;
+          b.con = A.Constellation(eq.ra, eq.dec).name;
+          if (b.name !== 'Sun') {
+            const ill = A.Illumination(b.name, t);
+            b.mag = ill.mag;
+            b.phase = ill.phase_fraction;
+          } else b.mag = -26.7;
+        }
+        updateStatus();
+      }
+
+      // ---------- satellites (worker) ----------
+
+      let worker = null;
+      let workerReady = false;
+      let sat = { names: [], ids: [], cospar: [], kinds: new Uint8Array(0), byId: new Map() };
+      let frame = null;
+      let satNote = 'loading satellites…';
+      let satError = '';
+      const KIND_NAMES = ['satellite', 'Starlink', 'space station', 'debris', 'rocket body'];
+      const KIND_COLORS = ['#8ff0c4', '#86b6ff', '#ffd35c', '#ff8f8f', '#d6a6ff'];
+
+      function startWorker() {
+        try {
+          worker = new Worker('/sky/worker.js', { type: 'module' });
+        } catch (err) {
+          satNote = 'satellites need a newer browser';
+          return;
+        }
+        worker.onerror = () => {
+          satError = "satellite tracker didn't start";
+          updateStatus();
+        };
+        worker.onmessage = (e) => {
+          const m = e.data;
+          if (m.type === 'ready') {
+            workerReady = true;
+            worker.postMessage({ type: 'observer', ...observer });
+            worker.postMessage({ type: 'load', extras: opts.extras });
+          } else if (m.type === 'status') {
+            satNote = m.text;
+            updateStatus();
+          } else if (m.type === 'error') {
+            satError = m.text;
+            updateStatus();
+          } else if (m.type === 'catalog') {
+            sat = { ...m, byId: new Map(m.ids.map((id, i) => [id, i])) };
+            const hours = m.fetchedAt ? (Date.now() - m.fetchedAt) / 3600e3 : 0;
+            satNote = `${fmtInt(m.ids.length)} satellites${
+              hours >= 1 ? ` · orbits ${Math.round(hours)} h old` : ''
+            }`;
+            if (m.ids.length) satError = '';
+            sendTrack();
+            updateStatus();
+          } else if (m.type === 'frame') {
+            frame = m;
+            frame.pos = new Map();
+            frame.up = 0;
+            m.idx.forEach((s, k) => {
+              frame.pos.set(s, k);
+              if (m.dir[k * 6 + 2] > 0) frame.up++;
+            });
+            updateStatus();
+          }
+        };
+      }
+      // Ask the worker to keep reporting the locked satellite, even below the horizon.
+      function sendTrack() {
+        if (!worker || !workerReady) return;
+        const i = selected && selected.type === 'sat' ? sat.byId.get(selected.key) : undefined;
+        worker.postMessage({ type: 'track', index: i === undefined ? -1 : i });
+      }
+      // The satellite's east/north/up direction now, slid between the worker's
+      // two samples.
+      function satDir(k, now, out) {
+        const u = Math.max(-1, Math.min(4, (now - frame.t0) / frame.step));
+        const d = frame.dir;
+        const o = k * 6;
+        const e = d[o] + (d[o + 3] - d[o]) * u;
+        const n = d[o + 1] + (d[o + 4] - d[o + 1]) * u;
+        const z = d[o + 2] + (d[o + 5] - d[o + 2]) * u;
+        const l = Math.hypot(e, n, z);
+        out[0] = e / l;
+        out[1] = n / l;
+        out[2] = z / l;
+        out[3] = (d[o + 3] - d[o]) / l;
+        out[4] = (d[o + 4] - d[o + 1]) / l;
+        out[5] = (d[o + 5] - d[o + 2]) / l;
+        return out;
+      }
+      function satVisible(i, k) {
+        const mode = opts.satMode;
+        if (mode === 'none') return false;
+        if (mode === 'no starlink' && sat.kinds[i] === 1) return false;
+        if (mode === 'sunlit' && frame.lit[k] < 128) return false;
+        return true;
+      }
+
+      // ---------- drawing ----------
+
+      let picks = []; // objects on screen this frame: { type, key, x, y, bonus }
+      let lastFrame = performance.now();
+      let lastV = null;
+      let lastF = 1;
+
+      function draw(now) {
+        requestAnimationFrame(draw);
+        const dt = Math.min(0.1, (now - lastFrame) / 1000);
+        lastFrame = now;
+        updateAstro(now);
+        stepKeys(dt);
+
+        const V = viewMatrix(dt);
+        const f = focal();
+        lastV = V;
+        lastF = f;
+        const cx = W / 2;
+        const cy = H / 2;
+        picks = [];
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+        if (!eqjToEnu) return;
+
+        // Project east/north/up onto the screen; null when behind the viewer.
+        const P = { x: 0, y: 0 };
+        function proj(e, n, u, M = V) {
+          const z = M[6] * e + M[7] * n + M[8] * u;
+          if (z > -0.01) return null;
+          P.x = cx + (f * (M[0] * e + M[1] * n + M[2] * u)) / -z;
+          P.y = cy - (f * (M[3] * e + M[4] * n + M[5] * u)) / -z;
+          return P;
+        }
+        const onScreen = (p, m = 30) => p && p.x > -m && p.x < W + m && p.y > -m && p.y < H + m;
+
+        // Sky brightness: dim the faint stuff when the Sun is up.
+        const sun = BODIES[0];
+        const day = Math.max(0, Math.min(1, (sun.alt + 12) / 12));
+
+        if (!cameraOn) drawGround(V, f, cx, cy);
+
+        if (opts.grid) drawGrid(proj);
+        drawHorizon(proj, onScreen);
+
+        // J2000 straight to screen, and to "up" for the horizon cut.
+        const S = mul(V, eqjToEnu);
+        const Ur = eqjToEnu.slice(6, 9);
+
+        if (opts.lines && lines) {
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = `rgba(120,150,200,${0.35 * (1 - day * 0.7)})`;
+          ctx.beginPath();
+          for (const ln of lines) {
+            const v = ln.eq;
+            let pen = false;
+            for (let i = 0; i < v.length; i += 3) {
+              const up = Ur[0] * v[i] + Ur[1] * v[i + 1] + Ur[2] * v[i + 2];
+              const p = up > -0.05 ? proj(v[i], v[i + 1], v[i + 2], S) : null;
+              if (!p) {
+                pen = false;
+                continue;
+              }
+              if (pen) ctx.lineTo(p.x, p.y);
+              else ctx.moveTo(p.x, p.y);
+              pen = true;
+            }
+          }
+          ctx.stroke();
+          ctx.fillStyle = `rgba(130,160,210,${0.5 * (1 - day * 0.7)})`;
+          ctx.font = '10px ui-monospace, Menlo, monospace';
+          ctx.textAlign = 'center';
+          for (const c of conNames) {
+            const [x, y, z] = c.eq;
+            if (Ur[0] * x + Ur[1] * y + Ur[2] * z < 0) continue;
+            const p = proj(x, y, z, S);
+            if (onScreen(p, 0)) ctx.fillText(c.name.toUpperCase(), p.x, p.y);
+          }
+        }
+
+        const labels = [];
+        const scale = Math.max(0.7, Math.min(1.6, f / 600));
+        const center2 = (Math.min(W, H) * 0.3) ** 2;
+
+        if (stars) {
+          const limit = 5.5 - day * 4;
+          const { eq, mag, color, label } = stars;
+          for (let i = 0; i < stars.n; i++) {
+            const m = mag[i];
+            if (m > limit) break; // sorted brightest first
+            const x = eq[i * 3];
+            const y = eq[i * 3 + 1];
+            const z = eq[i * 3 + 2];
+            if (Ur[0] * x + Ur[1] * y + Ur[2] * z < -0.01) continue;
+            const p = proj(x, y, z, S);
+            if (!onScreen(p, 4)) continue;
+            const r = Math.max(0.55, (3.1 - 0.5 * m) * scale);
+            ctx.globalAlpha = Math.max(0.35, Math.min(1, 1.25 - m * 0.13));
+            ctx.fillStyle = color[i];
+            if (r < 1.2) ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+            else {
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            picks.push({ type: 'star', key: i, x: p.x, y: p.y, bonus: Math.max(0, 6 - m * 2) });
+            if (label[i]) {
+              const d2 = (p.x - cx) ** 2 + (p.y - cy) ** 2;
+              if (m < 1.6 || (d2 < center2 && m < 4)) {
+                labels.push({
+                  x: p.x + r + 4,
+                  y: p.y + 3,
+                  text: label[i],
+                  color: '#9aa6b8',
+                  pri: 5 - m,
+                });
+              }
+            }
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        // Sun, Moon and planets.
+        for (const b of BODIES) {
+          if (!b.enu) continue;
+          const p = proj(b.enu[0], b.enu[1], b.enu[2]);
+          if (!onScreen(p, 20)) continue;
+          // Below the horizon: still shown, faintly, through the ground.
+          ctx.globalAlpha = b.alt < -1 ? 0.35 : 1;
+          const r = b.r * Math.max(0.8, Math.min(2.5, f / 600));
+          if (b.name === 'Sun' || b.name === 'Moon') {
+            const g = ctx.createRadialGradient(p.x, p.y, r * 0.6, p.x, p.y, r * 3);
+            g.addColorStop(
+              0,
+              b.name === 'Sun' ? 'rgba(255,215,106,0.5)' : 'rgba(232,228,216,0.25)'
+            );
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r * 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = b.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          if (b.name === 'Moon') drawMoonShadow(p, r, b);
+          picks.push({ type: 'body', key: b.name, x: p.x, y: p.y, bonus: 16 });
+          labels.push({ x: p.x + r + 5, y: p.y + 4, text: b.name, color: b.color, pri: 50 });
+          ctx.globalAlpha = 1;
+        }
+
+        // Satellites, each with a short tail along its path.
+        if (frame && opts.satMode !== 'none') {
+          const d = [0, 0, 0, 0, 0, 0];
+          const near = [];
+          const selIdx = selected && selected.type === 'sat' ? sat.byId.get(selected.key) : -1;
+          for (let k = 0; k < frame.idx.length; k++) {
+            const i = frame.idx[k];
+            if (!satVisible(i, k) && i !== selIdx) continue;
+            satDir(k, now, d);
+            if (d[2] < 0) continue;
+            const p = proj(d[0], d[1], d[2]);
+            if (!onScreen(p, 10)) continue;
+            const x = p.x;
+            const y = p.y;
+            const lit = frame.lit[k] / 255;
+            const kind = sat.kinds[i];
+            const color = KIND_COLORS[kind];
+            const t = proj(d[0] - d[3] * 12, d[1] - d[4] * 12, d[2] - d[5] * 12);
+            ctx.globalAlpha = 0.25 + 0.75 * lit;
+            if (t) {
+              ctx.strokeStyle = color;
+              ctx.globalAlpha *= 0.35;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(t.x, t.y);
+              ctx.lineTo(x, y);
+              ctx.stroke();
+              ctx.globalAlpha = 0.25 + 0.75 * lit;
+            }
+            ctx.fillStyle = color;
+            const s = kind === 2 ? 3.5 : 2;
+            ctx.fillRect(x - s / 2 - 0.5, y - s / 2 - 0.5, s + 1, s + 1);
+            ctx.globalAlpha = 1;
+            const id = sat.ids[i];
+            picks.push({ type: 'sat', key: id, x, y, bonus: kind === 2 ? 14 : 8 });
+            if (kind === 2) {
+              labels.push({ x: x + 6, y: y + 4, text: sat.names[i], color, pri: 40 });
+            } else {
+              near.push({ i, x, y, d2: (x - cx) ** 2 + (y - cy) ** 2, color });
+            }
+          }
+          near.sort((a, b) => a.d2 - b.d2);
+          for (const s of near.slice(0, 8)) {
+            if (s.d2 > center2 * 1.5) break;
+            labels.push({
+              x: s.x + 5,
+              y: s.y + 4,
+              text: sat.names[s.i],
+              color: s.color,
+              pri: 20 - s.d2 / 1e4,
+            });
+          }
+        }
+
+        // What's under the ring in the middle?
+        hovered = nearest(cx, cy, 44);
+        const target = selected || hovered;
+        drawLabels(labels);
+        drawReticle(cx, cy);
+        if (target) drawTarget(target, proj, cx, cy, !!selected);
+        if (now - cardAt > 250) {
+          cardAt = now;
+          renderCard(target);
+        }
+      }
+      let cardAt = 0;
+
+      function drawGround(V, f, cx, cy) {
+        // Shade below the horizon: the screen region whose direction has up < 0.
+        // Its edge is a line, the horizon's projection; fill the half-plane.
+        const up = [V[2], V[5], V[8]]; // screen components of the zenith
+        const hx = up[0];
+        const hy = up[1];
+        const hz = up[2];
+        // A screen point (x, y) looks along ((x-cx)/f, -(y-cy)/f, -1); it's
+        // below the horizon when that dotted with the zenith is negative.
+        const a = hx / f;
+        const b = -hy / f;
+        const c = -hz - a * cx - b * cy;
+        const value = (x, y) => a * x + b * y + c;
+        const corners = [
+          [0, 0],
+          [W, 0],
+          [W, H],
+          [0, H],
+        ];
+        const poly = [];
+        for (let i = 0; i < 4; i++) {
+          const p = corners[i];
+          const q = corners[(i + 1) % 4];
+          const vp = value(...p);
+          const vq = value(...q);
+          if (vp < 0) poly.push(p);
+          if (vp < 0 !== vq < 0) {
+            const t = vp / (vp - vq);
+            poly.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+          }
+        }
+        if (poly.length < 3) return;
+        ctx.fillStyle = 'rgba(14,16,12,0.92)';
+        ctx.beginPath();
+        poly.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawHorizon(proj, onScreen) {
+        ctx.strokeStyle = 'rgba(120,200,140,0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        let pen = false;
+        for (let az = 0; az <= 360; az += 2) {
+          const v = enuFromAzEl(az, 0);
+          const p = proj(v[0], v[1], v[2]);
+          if (!p) {
+            pen = false;
+            continue;
+          }
+          if (pen) ctx.lineTo(p.x, p.y);
+          else ctx.moveTo(p.x, p.y);
+          pen = true;
+        }
+        ctx.stroke();
+        ctx.font = '11px ui-monospace, Menlo, monospace';
+        ctx.textAlign = 'center';
+        for (let i = 0; i < 16; i += 2) {
+          const v = enuFromAzEl(i * 22.5, 0);
+          const p = proj(v[0], v[1], v[2]);
+          if (!onScreen(p, 0)) continue;
+          ctx.fillStyle = i % 4 === 0 ? 'rgba(150,230,170,0.95)' : 'rgba(120,200,140,0.6)';
+          ctx.fillText(POINTS[i], p.x, p.y - 6);
+        }
+        ctx.textAlign = 'left';
+      }
+
+      function drawGrid(proj) {
+        ctx.strokeStyle = 'rgba(140,160,190,0.18)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        const path = (pts) => {
+          let pen = false;
+          for (const [az, el] of pts) {
+            const v = enuFromAzEl(az, el);
+            const p = proj(v[0], v[1], v[2]);
+            if (!p) {
+              pen = false;
+              continue;
+            }
+            if (pen) ctx.lineTo(p.x, p.y);
+            else ctx.moveTo(p.x, p.y);
+            pen = true;
+          }
+        };
+        for (const el of [15, 30, 45, 60, 75]) {
+          path(Array.from({ length: 181 }, (_, i) => [i * 2, el]));
+        }
+        for (let az = 0; az < 360; az += 30) {
+          path(Array.from({ length: 46 }, (_, i) => [az, i * 2]));
+        }
+        ctx.stroke();
+      }
+
+      function drawMoonShadow(p, r, b) {
+        // Darken the unlit part: a half disc plus an ellipse for the terminator.
+        const sun = BODIES[0];
+        const k = b.phase; // 0 new .. 1 full
+        // Screen angle towards the Sun, from the two projected positions.
+        const sp = lastV && projectEnu(sun.enu);
+        const ang = sp ? Math.atan2(sp.y - p.y, sp.x - p.x) : 0;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(ang);
+        ctx.fillStyle = 'rgba(20,22,28,0.85)';
+        ctx.beginPath();
+        // Dark limb is the half away from the Sun (x < 0 after rotation).
+        ctx.arc(0, 0, r, Math.PI / 2, (3 * Math.PI) / 2);
+        const e = r * (1 - 2 * k); // terminator ellipse half-width
+        ctx.ellipse(0, 0, Math.abs(e), r, 0, -Math.PI / 2, Math.PI / 2, e < 0);
+        ctx.fill();
+        ctx.restore();
+      }
+      // Projection without the behind-camera cut, for directions only.
+      function projectEnu(v) {
+        const V = lastV;
+        const z = V[6] * v[0] + V[7] * v[1] + V[8] * v[2];
+        const zz = Math.min(-0.05, z);
+        return {
+          x: W / 2 + (lastF * (V[0] * v[0] + V[1] * v[1] + V[2] * v[2])) / -zz,
+          y: H / 2 - (lastF * (V[3] * v[0] + V[4] * v[1] + V[5] * v[2])) / -zz,
+        };
+      }
+
+      function drawLabels(labels) {
+        labels.sort((a, b) => b.pri - a.pri);
+        const boxes = [];
+        ctx.font = '11px ui-monospace, Menlo, monospace';
+        ctx.textAlign = 'left';
+        for (const l of labels) {
+          const w = ctx.measureText(l.text).width;
+          const box = [l.x - 1, l.y - 10, l.x + w + 1, l.y + 3];
+          if (boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]))
+            continue;
+          boxes.push(box);
+          ctx.fillStyle = 'rgba(0,0,0,0.55)';
+          ctx.fillText(l.text, l.x + 1, l.y + 1);
+          ctx.fillStyle = l.color;
+          ctx.fillText(l.text, l.x, l.y);
+        }
+      }
+
+      function drawReticle(cx, cy) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+        ctx.moveTo(cx - 30, cy);
+        ctx.lineTo(cx - 25, cy);
+        ctx.moveTo(cx + 25, cy);
+        ctx.lineTo(cx + 30, cy);
+        ctx.moveTo(cx, cy - 30);
+        ctx.lineTo(cx, cy - 25);
+        ctx.moveTo(cx, cy + 25);
+        ctx.lineTo(cx, cy + 30);
+        ctx.stroke();
+      }
+
+      // Ring the target, or, when it's off screen, point at it from the edge.
+      function drawTarget(target, proj, cx, cy, locked) {
+        const info = describe(target);
+        if (!info || !info.enu) return;
+        const v = info.enu;
+        const p = proj(v[0], v[1], v[2]);
+        const color = locked ? '#ffe28a' : 'rgba(255,255,255,0.85)';
+        if (p && p.x > 8 && p.x < W - 8 && p.y > 8 && p.y < H - 8) {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 11, 0, Math.PI * 2);
+          ctx.stroke();
+          return;
+        }
+        if (!locked) return;
+        const q = projectEnu(v);
+        let dx = q.x - cx;
+        let dy = q.y - cy;
+        const V = lastV;
+        const behind = V[6] * v[0] + V[7] * v[1] + V[8] * v[2] > 0;
+        if (behind) {
+          dx = -dx;
+          dy = -dy;
+        }
+        if (Math.hypot(dx, dy) < 1) dy = 1;
+        const m = 46;
+        const s = Math.min((W / 2 - m) / Math.abs(dx || 1e-6), (H / 2 - m) / Math.abs(dy || 1e-6));
+        const ax = cx + dx * s;
+        const ay = cy + dy * s;
+        const ang = Math.atan2(dy, dx);
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(ang);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(14, 0);
+        ctx.lineTo(-6, -9);
+        ctx.lineTo(-2, 0);
+        ctx.lineTo(-6, 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        const away = Math.acos(
+          Math.max(-1, Math.min(1, -(V[6] * v[0] + V[7] * v[1] + V[8] * v[2])))
+        );
+        const text = `${info.name} ${Math.round(away * DEG)}°`;
+        ctx.font = '11px ui-monospace, Menlo, monospace';
+        const w = ctx.measureText(text).width;
+        const tx = Math.max(6, Math.min(W - w - 6, ax - w / 2 - Math.cos(ang) * 24));
+        const ty = Math.max(16, Math.min(H - 8, ay - Math.sin(ang) * 24 + 4));
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillText(text, tx + 1, ty + 1);
+        ctx.fillStyle = color;
+        ctx.fillText(text, tx, ty);
+      }
+
+      function nearest(x, y, radius) {
+        let best = null;
+        let bestScore = Infinity;
+        for (const p of picks) {
+          const d = Math.hypot(p.x - x, p.y - y);
+          if (d > radius) continue;
+          const score = d - p.bonus;
+          if (score < bestScore) {
+            bestScore = score;
+            best = p;
+          }
+        }
+        return best && { type: best.type, key: best.key };
+      }
+
+      // ---------- descriptions ----------
+
+      function describe(t) {
+        if (!t) return null;
+        if (t.type === 'body') {
+          const b = BODIES.find((b) => b.name === t.key);
+          if (!b || !b.enu) return null;
+          const rows = [];
+          if (b.name === 'Moon') {
+            rows.push([`${Math.round(b.phase * 100)}% lit`, `${fmtInt(b.dist * 149597870.7)} km`]);
+          } else if (b.name === 'Sun') {
+            rows.push([`${b.dist.toFixed(3)} au`, "don't look at it through anything"]);
+          } else {
+            rows.push([`mag ${b.mag.toFixed(1)}`, `${b.dist.toFixed(2)} au`, `in ${b.con}`]);
+          }
+          return {
+            name: b.name,
+            tag: b.name === 'Sun' ? 'star' : b.name === 'Moon' ? 'moon' : 'planet',
+            color: b.color,
+            enu: b.enu,
+            az: b.az,
+            alt: b.alt,
+            rows,
+          };
+        }
+        if (t.type === 'star') {
+          if (!stars || !eqjToEnu) return null;
+          const i = t.key;
+          const v = stars.eq.subarray(i * 3, i * 3 + 3);
+          const M = eqjToEnu;
+          const enu = [0, 1, 2].map(
+            (r) => M[r * 3] * v[0] + M[r * 3 + 1] * v[1] + M[r * 3 + 2] * v[2]
+          );
+          const label = stars.label[i];
+          const abbr = label.split(' ')[1];
+          const con =
+            A && A.Constellation
+              ? A.Constellation(wrap360(Math.atan2(v[1], v[0]) * DEG) / 15, Math.asin(v[2]) * DEG)
+                  .name
+              : conByAbbr[abbr] || '';
+          return {
+            name: label || `HIP ${stars.hip[i]}`,
+            tag: 'star',
+            color: stars.color[i],
+            enu,
+            az: azOf(enu[0], enu[1]),
+            alt: Math.asin(enu[2]) * DEG,
+            rows: [[`mag ${stars.mag[i].toFixed(2)}`, con && `in ${con}`, `HIP ${stars.hip[i]}`]],
+          };
+        }
+        if (t.type === 'sat') {
+          const i = sat.byId.get(t.key);
+          if (i === undefined) return null;
+          const k = frame && frame.pos.get(i);
+          const kind = sat.kinds[i];
+          const cospar = sat.cospar[i] || '';
+          const year = cospar.slice(0, 4);
+          const out = {
+            name: sat.names[i],
+            tag: KIND_NAMES[kind],
+            color: KIND_COLORS[kind],
+            rows: [
+              [`NORAD ${t.key}`, cospar && `${cospar}`, /^\d{4}$/.test(year) && `launched ${year}`],
+            ],
+            link: `https://www.n2yo.com/satellite/?s=${t.key}`,
+          };
+          if (k === undefined) {
+            out.rows.push(['below the horizon now']);
+            return out;
+          }
+          const d = satDir(k, performance.now(), [0, 0, 0, 0, 0, 0]);
+          out.enu = [d[0], d[1], d[2]];
+          out.az = azOf(d[0], d[1]);
+          out.alt = Math.asin(d[2]) * DEG;
+          out.rows.push([
+            `${fmtInt(frame.height[k])} km up`,
+            `${fmtInt(frame.range[k])} km away`,
+            `${frame.speed[k].toFixed(2)} km/s`,
+          ]);
+          const lit = frame.lit[k];
+          out.rows.push([
+            lit > 200 ? 'in sunlight' : lit < 50 ? "in Earth's shadow" : 'entering shadow',
+          ]);
+          if (out.alt < 0) out.rows.push(['below the horizon now']);
+          return out;
+        }
+        return null;
+      }
+
+      function renderCard(target) {
+        const info = describe(target);
+        if (!info) {
+          cardEl.classList.add('hidden');
+          return;
+        }
+        const rows = info.rows.map(
+          (r) =>
+            `<div class="row">${r
+              .filter(Boolean)
+              .map((x) => `<span>${Common.escHtml(x)}</span>`)
+              .join('')}</div>`
+        );
+        if (info.az !== undefined) {
+          rows.push(
+            `<div class="row sub"><span>az ${Math.round(info.az)}° ${compassPoint(
+              info.az
+            )}</span><span>alt ${Math.round(info.alt)}°</span></div>`
+          );
+        }
+        const foot = [];
+        if (info.link)
+          foot.push(`<a href="${info.link}" target="_blank" rel="noopener">more ↗</a>`);
+        if (selected) foot.push('locked · tap empty sky to let go');
+        cardEl.innerHTML =
+          `<div class="name"><span>${Common.escHtml(info.name)}</span>` +
+          `<span class="tag" style="color:${info.color}">${Common.escHtml(info.tag)}</span></div>` +
+          rows.join('') +
+          (foot.length
+            ? `<div class="row sub">${foot.map((f) => `<span>${f}</span>`).join('')}</div>`
+            : '');
+        cardEl.classList.remove('hidden');
+      }
+
+      function updateStatus() {
+        const parts = [];
+        const up = frame ? frame.up : 0;
+        let line1 = satError ? `<span class="warn">${Common.escHtml(satError)}</span>` : satNote;
+        if (frame && !satError) line1 += ` · ${fmtInt(up)} above the horizon`;
+        parts.push(line1);
+        const loc = `${Math.abs(observer.lat).toFixed(2)}°${observer.lat >= 0 ? 'N' : 'S'} ${Math.abs(
+          observer.lon
+        ).toFixed(2)}°${observer.lon >= 0 ? 'E' : 'W'} · ${locNote}`;
+        parts.push(loc);
+        let mode;
+        if (motionActive()) {
+          if (sensor.absolute) mode = 'following the phone';
+          else if (sensor.heading === null)
+            mode = '<span class="warn">no compass: drag sideways to line up the sky</span>';
+          else if (!sensor.calibrated)
+            mode = '<span class="warn">tilt the phone down a moment to set the compass</span>';
+          else mode = 'following the phone';
+          if (Math.abs(nudge) >= 0.5)
+            mode += ` · turned ${nudge > 0 ? '+' : ''}${nudge.toFixed(0)}°`;
+        } else mode = 'drag to look around';
+        const sun = BODIES[0];
+        if (sun.alt > -6) mode += ' · daylight';
+        parts.push(mode);
+        statusEl.innerHTML = parts.map((p) => `<div>${p}</div>`).join('');
+      }
+
+      let toastTimer = 0;
+      function toast(text) {
+        toastEl.textContent = text;
+        toastEl.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 1400);
+      }
+
+      // ---------- input ----------
+
+      const pointers = new Map();
+      let gesture = null;
+      let lastTapAt = 0;
+      canvas.addEventListener('pointerdown', (e) => {
+        canvas.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pointers.size === 1) {
+          gesture = { kind: 'tap', x0: e.clientX, y0: e.clientY, t0: performance.now() };
+        } else if (pointers.size === 2) {
+          const [a, b] = [...pointers.values()];
+          gesture = {
+            kind: 'pinch',
+            d0: Math.hypot(a.x - b.x, a.y - b.y),
+            fov0: cameraOn ? opts.camFov : manual.fov,
+          };
+        }
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        const prev = pointers.get(e.pointerId);
+        if (!prev || !gesture) return;
+        const dx = e.clientX - prev.x;
+        const dy = e.clientY - prev.y;
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (gesture.kind === 'pinch' && pointers.size === 2) {
+          const [a, b] = [...pointers.values()];
+          const d = Math.hypot(a.x - b.x, a.y - b.y);
+          setFov(gesture.fov0 * (gesture.d0 / Math.max(10, d)));
+          return;
+        }
+        if (gesture.kind === 'tap') {
+          if (Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) < 8) return;
+          gesture.kind = 'drag';
+        }
+        if (gesture.kind !== 'drag') return;
+        const degPerPx = DEG / lastF;
+        if (motionActive()) {
+          nudge = wrap180(nudge - dx * degPerPx);
+          updateStatus();
+        } else {
+          manual.az = wrap360(manual.az - dx * degPerPx);
+          manual.alt = Math.max(-89, Math.min(89, manual.alt + dy * degPerPx));
+          saveView();
+        }
+      });
+      function endPointer(e) {
+        if (!pointers.has(e.pointerId)) return;
+        pointers.delete(e.pointerId);
+        if (gesture && gesture.kind === 'tap' && pointers.size === 0) {
+          const now = performance.now();
+          if (now - lastTapAt < 300 && motionActive() && nudge) {
+            nudge = 0;
+            toast('compass turn undone');
+            updateStatus();
+          }
+          lastTapAt = now;
+          tapAt(gesture.x0, gesture.y0);
+        }
+        if (pointers.size === 0) gesture = null;
+        else if (gesture && gesture.kind === 'pinch') gesture = { kind: 'done' };
+      }
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
+      canvas.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          setFov((cameraOn ? opts.camFov : manual.fov) * Math.exp(e.deltaY * 0.0015));
+        },
+        { passive: false }
+      );
+
+      function setFov(v) {
+        if (cameraOn) {
+          opts.camFov = Math.max(30, Math.min(120, v));
+          store.set('camFov', opts.camFov);
+          toast(`camera field of view ${Math.round(opts.camFov)}°`);
+        } else {
+          manual.fov = Math.max(8, Math.min(130, v));
+        }
+      }
+
+      function tapAt(x, y) {
+        const hit = nearest(x, y, 36);
+        if (hit) select(hit);
+        else if (selected) select(null);
+      }
+
+      function select(t) {
+        selected = t;
+        sendTrack();
+        cardAt = 0;
+      }
+
+      let saveTimer = 0;
+      function saveView() {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+          store.set('az', manual.az);
+          store.set('alt', manual.alt);
+        }, 400);
+      }
+
+      // Swing the look-around view to a target.
+      function lookAt(info) {
+        if (motionActive() || !info || !info.enu) return;
+        manual.az = info.az;
+        manual.alt = Math.max(-10, info.alt);
+        saveView();
+      }
+
+      const held = new Set();
+      function stepKeys(dt) {
+        if (!held.size) return;
+        const speed = manual.fov * 0.8 * dt;
+        if (held.has('ArrowLeft')) manual.az = wrap360(manual.az - speed);
+        if (held.has('ArrowRight')) manual.az = wrap360(manual.az + speed);
+        if (held.has('ArrowUp')) manual.alt = Math.min(89, manual.alt + speed);
+        if (held.has('ArrowDown')) manual.alt = Math.max(-89, manual.alt - speed);
+        if (held.has('+') || held.has('=')) manual.fov = Math.max(8, manual.fov * (1 - dt));
+        if (held.has('-') || held.has('_')) manual.fov = Math.min(130, manual.fov * (1 + dt));
+        saveView();
+      }
+      document.addEventListener('keydown', (e) => {
+        const t = e.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (/^Arrow|^[+=_-]$/.test(e.key)) {
+          held.add(e.key);
+          e.preventDefault();
+          return;
+        }
+        if (e.repeat) return;
+        const k = e.key.toLowerCase();
+        if (k === 'f') {
+          e.preventDefault();
+          openFind();
+        } else if (k === 't') cycleSats();
+        else if (k === 'l') toggle('lines', 'constellation lines');
+        else if (k === 'g') toggle('grid', 'grid');
+        else if (k === 'd') toggleExtras();
+        else if (k === 'm') toggleMotion();
+        else if (k === 'c') toggleCamera();
+        else if (k === 'r') toggleRed();
+        else if (k === 'escape' && selected) select(null);
+      });
+      document.addEventListener('keyup', (e) => held.delete(e.key));
+      window.addEventListener('blur', () => held.clear());
+
+      function toggle(key, label) {
+        opts[key] = !opts[key];
+        store.set(key, opts[key]);
+        toast(`${label} ${opts[key] ? 'on' : 'off'}`);
+      }
+      function cycleSats() {
+        opts.satMode = SAT_MODES[(SAT_MODES.indexOf(opts.satMode) + 1) % SAT_MODES.length];
+        store.set('satMode', opts.satMode);
+        toast(`satellites: ${opts.satMode}`);
+        updateHint();
+      }
+      function toggleExtras() {
+        opts.extras = !opts.extras;
+        store.set('extras', opts.extras);
+        toast(opts.extras ? 'loading debris clouds…' : 'debris clouds off');
+        if (worker && workerReady) worker.postMessage({ type: 'load', extras: opts.extras });
+      }
+      function toggleMotion() {
+        useMotion = !useMotion;
+        if (!useMotion && smoothQ) {
+          // Carry on looking where the phone was pointing.
+          const R = quatToMat(smoothQ);
+          manual.az = azOf(-R[2], -R[5]);
+          manual.alt = Math.asin(Math.max(-1, Math.min(1, -R[8]))) * DEG;
+        }
+        toast(useMotion ? 'following the phone' : 'looking around by hand');
+        updateHint();
+        updateStatus();
+      }
+      function toggleRed() {
+        opts.red = !opts.red;
+        store.set('red', opts.red);
+        document.body.classList.toggle('red', opts.red);
+      }
+      document.body.classList.toggle('red', opts.red);
+
+      // ---------- sensors, camera, location ----------
+
+      let stream = null;
+      async function startCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: 'environment' },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+            },
+            audio: false,
+          });
+          video.srcObject = stream;
+          await video.play().catch(() => {});
+          cameraOn = true;
+          document.body.classList.add('camera');
+          return true;
+        } catch (err) {
+          console.warn('camera', err);
+          return false;
+        }
+      }
+      function stopCamera() {
+        if (stream) stream.getTracks().forEach((t) => t.stop());
+        stream = null;
+        video.srcObject = null;
+        cameraOn = false;
+        document.body.classList.remove('camera');
+      }
+      async function toggleCamera() {
+        if (cameraOn) {
+          stopCamera();
+          toast('camera off');
+        } else if (await startCamera()) toast('camera on');
+        else toast('no camera');
+      }
+
+      function listenOrientation() {
+        window.addEventListener('deviceorientationabsolute', onOrientation);
+        window.addEventListener('deviceorientation', onOrientation);
+      }
+      // iOS asks for motion access; it must be requested straight from a tap.
+      // Listen either way: a refusal just means no events arrive.
+      function requestMotion() {
+        const DOE = window.DeviceOrientationEvent;
+        listenOrientation();
+        if (DOE && typeof DOE.requestPermission === 'function') {
+          return DOE.requestPermission()
+            .then((r) => r === 'granted')
+            .catch(() => false);
+        }
+        return Promise.resolve(true);
+      }
+
+      function locate() {
+        if (!navigator.geolocation) return;
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const c = pos.coords;
+            const o = { lat: c.latitude, lon: c.longitude, hKm: (c.altitude || 0) / 1000 };
+            store.set('loc', o);
+            setObserver(o, 'your location');
+            updateStatus();
+          },
+          (err) => {
+            console.warn('location', err);
+            locNote += ' · location not allowed';
+            updateStatus();
+          },
+          { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60e3 }
+        );
+      }
+
+      $('go').addEventListener('click', () => {
+        const motion = requestMotion(); // first, while the tap still counts
+        $('start').hidden = true;
+        // A laptop's webcam faces the user, not the sky: phones and tablets only.
+        if (matchMedia('(pointer: coarse)').matches) startCamera();
+        locate();
+        motion.then((ok) => {
+          setTimeout(() => {
+            if (sensor.live) return;
+            toast(
+              ok ? 'no motion sensors: drag to look around' : 'motion not allowed: drag to look'
+            );
+          }, 2000);
+        });
+      });
+      $('browse').addEventListener('click', () => {
+        $('start').hidden = true;
+        useMotion = false;
+        updateHint();
+        updateStatus();
+      });
+
+      // ---------- hint bar, help, find ----------
+
+      function updateHint() {
+        $('hb-sats-label').textContent = `satellites: ${opts.satMode}`;
+        $('hb-motion-label').textContent = useMotion ? 'motion on' : 'motion off';
+        $('hb-motion').style.display = sensor.live ? '' : 'none';
+        $('hb-motion').previousElementSibling.style.display = sensor.live ? '' : 'none';
+      }
+      Common.initHintBar({
+        hintEl: $('hint'),
+        hintZoneEl: $('hint-zone'),
+        hideDelay: 4000,
+      });
+      Common.initHelpModal({ dialogEl: $('help'), buttonEl: $('hb-help'), openFirst: false });
+      $('hb-find').addEventListener('click', () => openFind());
+      $('hb-sats').addEventListener('click', cycleSats);
+      $('hb-lines').addEventListener('click', () => toggle('lines', 'constellation lines'));
+      $('hb-motion').addEventListener('click', toggleMotion);
+      $('hb-red').addEventListener('click', toggleRed);
+
+      const findDlg = $('find');
+      const findInput = $('find-input');
+      const findList = $('find-list');
+      let findResults = [];
+      let findActive = 0;
+      function openFind() {
+        if (findDlg.open) return;
+        findDlg.showModal();
+        findInput.value = '';
+        runFind();
+        findInput.focus();
+      }
+      findDlg.addEventListener('click', (e) => {
+        if (e.target === findDlg) findDlg.close();
+      });
+      // Results ranked: exact name, then name starting with the query, then
+      // containing it; above-horizon satellites before those below.
+      function runFind() {
+        const q = findInput.value.trim().toLowerCase();
+        const out = [];
+        const where = (alt) =>
+          alt === undefined ? '' : alt >= 0 ? `up ${Math.round(alt)}°` : 'below horizon';
+        const rankOf = (name) => (name === q ? 0 : name.startsWith(q) ? 1 : 2);
+        for (const b of BODIES) {
+          const n = b.name.toLowerCase();
+          if (!q || n.includes(q)) {
+            const meta = where(b.alt);
+            out.push({ t: { type: 'body', key: b.name }, name: b.name, meta, rank: rankOf(n) });
+          }
+        }
+        if (q) {
+          // Satellites by catalogue number, a few nicknames, or name.
+          const num = /^\d+$/.test(q) ? Number(q) : null;
+          const alias = { iss: 'iss (zarya)', hubble: 'hst', tiangong: 'css (tianhe)' }[q];
+          if (stars) {
+            for (let i = 0; i < stars.n; i++) {
+              const l = stars.label[i];
+              const n = l.toLowerCase();
+              if (l && n.includes(q)) {
+                const meta = `star ${stars.mag[i].toFixed(1)}`;
+                out.push({ t: { type: 'star', key: i }, name: l, meta, rank: rankOf(n) });
+              }
+            }
+          }
+          for (let i = 0; i < sat.names.length; i++) {
+            const n = sat.names[i].toLowerCase();
+            const id = sat.ids[i];
+            const hit = id === num || n === alias || n.includes(q);
+            if (!hit) continue;
+            const up = !!(frame && frame.pos.has(i) && frame.dir[frame.pos.get(i) * 6 + 2] > 0);
+            out.push({
+              t: { type: 'sat', key: id },
+              name: sat.names[i],
+              meta: `#${id}${up ? ' · up' : ''}`,
+              rank: id === num || n === alias ? 0 : rankOf(n) + (up ? 0 : 0.5),
+            });
+          }
+          out.sort((a, b) => a.rank - b.rank);
+        }
+        findResults = out.slice(0, 40);
+        findActive = 0;
+        findList.innerHTML = findResults.length
+          ? findResults
+              .map(
+                (r, i) =>
+                  `<li data-i="${i}" class="${i === 0 ? 'active' : ''}"><span>${Common.escHtml(
+                    r.name
+                  )}</span><span class="meta">${Common.escHtml(r.meta)}</span></li>`
+              )
+              .join('')
+          : '<div class="empty">nothing by that name</div>';
+      }
+      findInput.addEventListener('input', runFind);
+      findInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && findResults[findActive]) {
+          choose(findResults[findActive]);
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          findActive = Math.max(
+            0,
+            Math.min(findResults.length - 1, findActive + (e.key === 'ArrowDown' ? 1 : -1))
+          );
+          [...findList.children].forEach((li, i) =>
+            li.classList.toggle('active', i === findActive)
+          );
+          findList.children[findActive]?.scrollIntoView({ block: 'nearest' });
+        }
+      });
+      findList.addEventListener('click', (e) => {
+        const li = e.target.closest('li');
+        if (li) choose(findResults[Number(li.dataset.i)]);
+      });
+      function choose(r) {
+        findDlg.close();
+        select(r.t);
+        // Give the worker a beat to report a newly tracked satellite.
+        const go = () => lookAt(describe(r.t));
+        go();
+        if (r.t.type === 'sat') setTimeout(go, 1300);
+      }
+
+      // ---------- start ----------
+
+      document.addEventListener('visibilitychange', () => {
+        if (worker && workerReady) worker.postMessage({ type: 'run', on: !document.hidden });
+      });
+
+      setObserver(observer, locNote);
+      updateHint();
+      updateStatus();
+      requestAnimationFrame(draw);
+      loadStars().catch((err) => console.error('stars', err));
+      Common.loadScript(ASTRONOMY_URL)
+        .then(() => {
+          A = window.Astronomy;
+          astroAt = 0;
+        })
+        .catch(() => {
+          satError = "couldn't load the sky model";
+          updateStatus();
+        });
+      startWorker();
+    </script>
+  </body>
+</html>
