@@ -350,12 +350,35 @@
         });
         return tile;
       }
-      [
-        [0, 0],
-        [1, 0],
-        [0, 1],
-        [1, 1],
-      ].forEach(([c, r]) => addTile(c, r, false));
+      // Start from one of a few layouts, picked at random.
+      const LAYOUTS = [
+        // A 2×2 square.
+        [
+          [0, 0],
+          [1, 0],
+          [0, 1],
+          [1, 1],
+        ],
+        // A plus sign.
+        [
+          [1, 0],
+          [0, 1],
+          [1, 1],
+          [2, 1],
+          [1, 2],
+        ],
+        // A checkerboard.
+        [
+          [0, 0],
+          [2, 0],
+          [1, 1],
+          [0, 2],
+          [2, 2],
+        ],
+      ];
+      LAYOUTS[Math.floor(Math.random() * LAYOUTS.length)].forEach(([c, r]) =>
+        addTile(c, r, false)
+      );
 
       const BOUNCE_MS = 1100;
       const BOUNCE_W = 9.5;
