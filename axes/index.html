@@ -212,8 +212,6 @@
           <dd>redo</dd>
           <dt><b>g</b></dt>
           <dd>isometric grid, snapping to its points</dd>
-          <dt><b>t</b></dt>
-          <dd>tick marks on / off</dd>
           <dt><b>n</b></dt>
           <dd>negative half-axes on / off</dd>
           <dt><b>c</b></dt>
@@ -261,7 +259,7 @@
       const gridRect = document.getElementById('grid');
       const gridLabel = document.getElementById('hb-grid-label');
 
-      const opts = { grid: false, ticks: true, negative: true };
+      const opts = { grid: false, negative: true };
       // Each set of axes: origin as a fraction of the window, so a resize
       // keeps them in place relative to the page, and length in pixels.
       let axes = [];
@@ -329,28 +327,23 @@
         const hit = [];
         for (const { name, v } of DIRS) {
           const [dx, dy] = v;
-          // Perpendicular on screen, for the arrowhead and ticks.
+          // Perpendicular on screen, for the arrowhead.
           const [nx, ny] = [-dy, dx];
           const tipX = ox + dx * L;
           const tipY = oy + dy * L;
           const baseX = tipX - dx * head;
           const baseY = tipY - dy * head;
           const back = a.negative ? L : 0;
-          el('line', { x1: f(ox), y1: f(oy), x2: f(baseX + dx * 0.5), y2: f(baseY + dy * 0.5) }, g);
-          if (a.negative) {
-            // The negative half dashed, so the positive way still reads.
-            el(
-              'line',
-              {
-                x1: f(ox),
-                y1: f(oy),
-                x2: f(ox - dx * back),
-                y2: f(oy - dy * back),
-                'stroke-dasharray': '4 4',
-              },
-              g
-            );
-          }
+          el(
+            'line',
+            {
+              x1: f(ox - dx * back),
+              y1: f(oy - dy * back),
+              x2: f(baseX + dx * 0.5),
+              y2: f(baseY + dy * 0.5),
+            },
+            g
+          );
           const w = head * 0.45;
           el(
             'polygon',
@@ -365,25 +358,6 @@
             },
             g
           );
-          if (a.ticks) {
-            const t = 3.5;
-            const from = a.negative ? -Math.floor(L / STEP + 1e-6) : 1;
-            for (let i = from; i * STEP < L - head - 2; i++) {
-              if (i === 0) continue;
-              const cx = ox + dx * i * STEP;
-              const cy = oy + dy * i * STEP;
-              el(
-                'line',
-                {
-                  x1: f(cx + nx * t),
-                  y1: f(cy + ny * t),
-                  x2: f(cx - nx * t),
-                  y2: f(cy - ny * t),
-                },
-                g
-              );
-            }
-          }
           const lab = el(
             'text',
             { x: f(tipX + dx * 12), y: f(tipY + dy * 12 - (name === 'z' ? 2 : 0)) },
@@ -457,7 +431,6 @@
           fx: press.x / W(),
           fy: press.y / H(),
           len,
-          ticks: opts.ticks,
           negative: opts.negative,
         };
       }
@@ -561,7 +534,6 @@
         else if (k === 'r') redo();
         else if (k === 'c') clearAll();
         else if (k === 'g') setGrid(!opts.grid);
-        else if (k === 't') opts.ticks = !opts.ticks;
         else if (k === 'n') opts.negative = !opts.negative;
       });
 
@@ -577,7 +549,6 @@
           fx: 0.5,
           fy: 0.5,
           len: Math.max(STEP * 2, Math.round(Math.min(W(), H()) / 4 / STEP) * STEP),
-          ticks: true,
           negative: opts.negative,
         },
       ];
