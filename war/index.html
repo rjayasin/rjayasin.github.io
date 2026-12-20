@@ -349,26 +349,34 @@
       <div id="graph"></div>
     </div>
     <div id="hint">
-      <span style="white-space: nowrap"><span class="hint-btn" id="hb-flip">space flip</span></span>
+      <span style="white-space: nowrap"
+        ><span class="hint-btn" id="hb-flip"><b>space</b> flip</span></span
+      >
       &nbsp;·&nbsp;
       <span style="white-space: nowrap"
-        ><span class="hint-btn" id="hb-auto">a <span class="hb-auto-label">auto</span></span></span
+        ><span class="hint-btn" id="hb-auto"
+          ><span class="hb-auto-label"><b>a</b>uto</span></span
+        ></span
       >
       &nbsp;·&nbsp;
       <span style="white-space: nowrap"
         ><span class="hint-btn" id="hb-graph"
-          >g <span class="hb-graph-label">graph</span></span
+          ><span class="hb-graph-label"><b>g</b>raph</span></span
         ></span
       >
       &nbsp;·&nbsp;
-      <span style="white-space: nowrap"><span class="hint-btn" id="hb-deal">r new game</span></span>
-      &nbsp;·&nbsp;
       <span style="white-space: nowrap"
-        ><span class="hint-btn" id="hb-dark">1 <span class="hb-dark-label">dark</span></span></span
+        ><span class="hint-btn" id="hb-deal"><b>r</b> new game</span></span
       >
       &nbsp;·&nbsp;
       <span style="white-space: nowrap"
-        ><span class="hint-btn" id="hb-sitemap">s sitemap</span></span
+        ><span class="hint-btn" id="hb-dark"
+          ><b>1</b> <span class="hb-dark-label">dark</span></span
+        ></span
+      >
+      &nbsp;·&nbsp;
+      <span style="white-space: nowrap"
+        ><span class="hint-btn" id="hb-sitemap"><b>s</b>itemap</span></span
       >
     </div>
     <div id="hint-zone"></div>
@@ -866,7 +874,7 @@
       function toggleGraph() {
         graphOn = !graphOn;
         document.body.classList.toggle('graph', graphOn);
-        graphLabelEl.textContent = graphOn ? 'hide' : 'graph';
+        graphLabelEl.innerHTML = Common.keyLabel('g', graphOn ? 'hide' : 'graph');
         if (graphOn) drawGraph();
         else graphEl.replaceChildren();
       }
@@ -939,7 +947,7 @@
         if (result) newGame(); // a finished game gets re-dealt to have something to run
         autoOn = true;
         document.body.classList.add('auto');
-        autoLabelEl.textContent = 'stop';
+        autoLabelEl.innerHTML = Common.keyLabel('a', 'stop');
         autoStep();
       }
 
@@ -948,7 +956,7 @@
         autoTimer = null;
         autoOn = false;
         document.body.classList.remove('auto');
-        autoLabelEl.textContent = 'auto';
+        autoLabelEl.innerHTML = Common.keyLabel('a', 'auto');
       }
 
       function toggleAuto() {
