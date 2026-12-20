@@ -85,18 +85,6 @@
         gap: 8px;
         pointer-events: none;
       }
-      #status {
-        align-self: flex-start;
-        max-width: 100%;
-        color: #8a93a3;
-        font-size: 11px;
-        line-height: 1.5;
-        pointer-events: none;
-        text-shadow: 0 1px 2px #000;
-      }
-      #status .warn {
-        color: #e0b062;
-      }
       #card {
         width: min(360px, 100%);
         pointer-events: auto;
@@ -112,7 +100,7 @@
         color: #fff;
         font-size: 14px;
         display: flex;
-        align-items: baseline;
+        align-items: center;
         gap: 8px;
       }
       #card .name .tag {
@@ -204,46 +192,141 @@
         text-decoration-style: dotted;
         text-underline-offset: 2px;
       }
-      #hint {
+      /* Two buttons that stay on screen: find, and the show/hide panel. */
+      #dock {
         position: fixed;
-        left: 0;
-        right: 0;
-        bottom: calc(env(safe-area-inset-bottom) + 10px);
-        text-align: center;
-        color: #8a93a3;
-        transition: opacity 0.4s ease;
+        right: calc(env(safe-area-inset-right) + 12px);
+        bottom: calc(env(safe-area-inset-bottom) + 14px);
+        display: flex;
+        gap: 10px;
         z-index: 3;
       }
-      #hint-inner {
-        display: inline-block;
-        padding: 6px 10px;
-        line-height: 2;
-        max-width: calc(100vw - 20px);
-      }
-      #hint.hidden {
-        opacity: 0;
-        pointer-events: none;
-      }
-      #hint .hint-btn {
+      .fab {
+        font: inherit;
+        font-size: 13px;
+        color: #dfe6f0;
+        min-width: 64px;
+        min-height: 44px;
+        padding: 0 16px;
+        border-radius: 22px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(10, 12, 18, 0.72);
+        -webkit-backdrop-filter: blur(8px);
+        backdrop-filter: blur(8px);
         cursor: pointer;
-        text-decoration: underline;
-        text-decoration-style: dotted;
-        text-underline-offset: 2px;
-        white-space: nowrap;
+        touch-action: manipulation;
       }
-      #hint .hint-btn:hover {
-        color: #fff;
+      .fab:active {
+        background: rgba(40, 46, 58, 0.85);
       }
-      #hint .sep {
-        color: #444b57;
+      #controls {
+        width: min(380px, calc(100vw - 24px));
       }
-      #hint-zone {
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        height: calc(env(safe-area-inset-bottom) + 64px);
-        z-index: 2;
+      #controls h2 {
+        margin: 0 0 6px;
+      }
+      #switches,
+      #sat-modes {
+        margin-bottom: 16px;
+      }
+      /* Settings rows: the whole row is the button. */
+      .help-modal button.switch {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        width: 100%;
+        min-height: 44px;
+        margin: 0;
+        padding: 0 2px;
+        border: none;
+        border-bottom: 1px solid rgba(128, 128, 128, 0.15);
+        border-radius: 0;
+        background: none;
+        text-align: left;
+        touch-action: manipulation;
+      }
+      .help-modal button.switch:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      .switch .knob {
+        flex: none;
+        width: 38px;
+        height: 22px;
+        border-radius: 11px;
+        background: #3a404b;
+        position: relative;
+        transition: background 0.15s ease;
+      }
+      .switch .knob::after {
+        content: '';
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #cfd6e0;
+        transition: transform 0.15s ease;
+      }
+      .switch[aria-pressed='true'] .knob {
+        background: #5b8def;
+      }
+      .switch[aria-pressed='true'] .knob::after {
+        transform: translateX(16px);
+      }
+      .seg {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .help-modal .seg button {
+        margin: 0;
+        min-height: 44px;
+        padding: 4px 2px;
+        border-radius: 8px;
+        border: 1px solid rgba(128, 128, 128, 0.35);
+        font-size: 11px;
+        line-height: 1.2;
+        touch-action: manipulation;
+      }
+      .help-modal .seg button[aria-pressed='true'] {
+        background: #dfe6f0;
+        color: #000;
+        border-color: #dfe6f0;
+      }
+      #status {
+        color: #888;
+        font-size: 11px;
+        line-height: 1.6;
+      }
+      #status .warn {
+        color: #e0b062;
+      }
+      #controls .actions {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 16px;
+      }
+      .help-modal .actions button {
+        margin: 0;
+        min-height: 44px;
+        padding: 0 18px;
+        touch-action: manipulation;
+      }
+      #card .close {
+        margin: -8px -10px -8px auto;
+        min-width: 44px;
+        min-height: 44px;
+        font: inherit;
+        font-size: 15px;
+        color: #8a93a3;
+        background: none;
+        border: none;
+        cursor: pointer;
+        touch-action: manipulation;
       }
       #find .help-modal-inner {
         padding-bottom: 12px;
@@ -299,30 +382,13 @@
       <canvas id="sky"></canvas>
     </div>
     <div id="top">
-      <div id="status" class="ui"></div>
       <div id="card" class="panel ui hidden"></div>
     </div>
     <div id="toast" class="panel ui hidden"></div>
-    <div id="hint" class="ui">
-      <span id="hint-inner" class="panel"
-        ><span class="hint-btn" id="hb-help"><b>h</b> help</span> <span class="sep">·</span>
-        <span class="hint-btn" id="hb-find"><b>f</b> find</span> <span class="sep">·</span>
-        <span class="hint-btn" id="hb-only"
-          ><b>o</b> <span id="hb-only-label">only satellites</span></span
-        >
-        <span class="sep">·</span>
-        <span class="hint-btn" id="hb-sats"
-          ><b>t</b> <span id="hb-sats-label">satellites</span></span
-        >
-        <span class="sep">·</span>
-        <span class="hint-btn" id="hb-lines"><b>l</b> lines</span> <span class="sep">·</span>
-        <span class="hint-btn" id="hb-motion"
-          ><b>m</b> <span id="hb-motion-label">motion</span></span
-        >
-        <span class="sep">·</span> <span class="hint-btn" id="hb-red"><b>r</b> red</span></span
-      >
+    <div id="dock" class="ui">
+      <button class="fab" id="btn-find">find</button>
+      <button class="fab" id="btn-layers" aria-haspopup="dialog">layers</button>
     </div>
-    <div id="hint-zone"></div>
     <div id="start" class="ui">
       <div class="panel">
         <h1>sky</h1>
@@ -341,13 +407,13 @@
       <div class="help-modal-inner">
         <h2 id="help-title">sky</h2>
         <p>
-          A sky map that follows your phone. The object nearest the ring in the middle is described
-          at the top; tap anything to lock onto it, and an arrow points the way when it’s off
-          screen.
+          A sky map that follows your phone. Tap a star, planet or satellite to see what it is; an
+          arrow points the way when it’s off screen. <b>layers</b> shows and hides things,
+          <b>find</b> searches.
         </p>
         <dl>
           <dt>tap</dt>
-          <dd>lock onto the nearest object (tap empty sky to let go)</dd>
+          <dd>describe the object you tapped (tap empty sky, or ✕, to close)</dd>
           <dt>drag sideways</dt>
           <dd>
             with motion on: turn the map to line it up with the real sky
@@ -374,6 +440,8 @@
           <dd>motion sensors / camera on or off</dd>
           <dt><b>r</b></dt>
           <dd>red night mode</dd>
+          <dt><b>v</b></dt>
+          <dd>the show/hide panel (<b>layers</b>)</dd>
           <dt><b>←</b> <b>→</b> <b>↑</b> <b>↓</b> <b>+</b> <b>−</b></dt>
           <dd>look around and zoom</dd>
         </dl>
@@ -387,6 +455,19 @@
           predicted. Compass corrected with the World Magnetic Model.
         </p>
         <button data-close>close</button>
+      </div>
+    </dialog>
+    <dialog class="help-modal" id="controls" aria-labelledby="controls-title">
+      <div class="help-modal-inner">
+        <h2 id="controls-title">show</h2>
+        <div id="switches"></div>
+        <h2>satellites</h2>
+        <div class="seg" id="sat-modes"></div>
+        <div id="status"></div>
+        <div class="actions">
+          <button id="btn-help">help</button>
+          <button data-close>done</button>
+        </div>
       </div>
     </dialog>
     <dialog class="help-modal" id="find" aria-label="Find">
@@ -574,7 +655,6 @@
       let useMotion = true; // follow the phone when its sensors report
       let cameraOn = false;
       let selected = null; // { type, key }
-      let hovered = null;
 
       // Device orientation, as last reported.
       const sensor = {
@@ -588,6 +668,7 @@
         offset: null, // true azimuth minus the gyroscope's arbitrary one
         calibrated: false,
         lastAt: 0,
+        liveAt: 0,
       };
       let nudge = 0; // the user's own turn of the map, degrees
       let smoothQ = null;
@@ -626,6 +707,7 @@
         }
         if (!sensor.live) {
           sensor.live = true;
+          sensor.liveAt = performance.now();
           updateHint();
         }
       }
@@ -1326,16 +1408,14 @@
           }
         }
 
-        // What's under the ring in the middle?
-        hovered = nearest(cx, cy, 44);
-        const target = selected || hovered;
-        // Keep labels off the panels, the centre ring and the target's ring.
-        const keepOut = uiBoxes.concat([[cx - 32, cy - 32, cx + 32, cy + 32]]);
+        // Only a tapped (or found) object is described and ringed.
+        const target = selected;
+        // Keep labels off the panels and the target's ring.
+        const keepOut = uiBoxes.slice();
         const tp = target && picks.find((p) => p.type === target.type && p.key === target.key);
         if (tp) keepOut.push([tp.x - 13, tp.y - 13, tp.x + 13, tp.y + 13]);
         drawLabels(labels, keepOut);
-        drawReticle(cx, cy);
-        if (target) drawTarget(target, proj, cx, cy, !!selected);
+        if (target) drawTarget(target, proj, cx, cy, true);
         if (now - cardAt > 250) {
           cardAt = now;
           renderCard(target);
@@ -1347,8 +1427,7 @@
       // Screen boxes of the panels over the sky, refreshed with the card.
       let uiBoxes = [];
       function measureUi() {
-        const els = [statusEl, cardEl];
-        if (!$('hint').classList.contains('hidden')) els.push($('hint-inner'));
+        const els = [cardEl, $('dock')];
         uiBoxes = [];
         for (const el of els) {
           const r = el.getBoundingClientRect();
@@ -1510,22 +1589,6 @@
           ctx.fillStyle = l.color;
           ctx.fillText(l.text, x, y);
         }
-      }
-
-      function drawReticle(cx, cy) {
-        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(cx, cy, 22, 0, Math.PI * 2);
-        ctx.moveTo(cx - 30, cy);
-        ctx.lineTo(cx - 25, cy);
-        ctx.moveTo(cx + 25, cy);
-        ctx.lineTo(cx + 30, cy);
-        ctx.moveTo(cx, cy - 30);
-        ctx.lineTo(cx, cy - 25);
-        ctx.moveTo(cx, cy + 25);
-        ctx.lineTo(cx, cy + 30);
-        ctx.stroke();
       }
 
       // Ring the target, or, when it's off screen, point at it from the edge.
@@ -1763,10 +1826,10 @@
         const foot = [];
         if (info.link)
           foot.push(`<a href="${info.link}" target="_blank" rel="noopener">more ↗</a>`);
-        if (selected) foot.push('locked · tap empty sky to let go');
         cardEl.innerHTML =
           `<div class="name"><span>${Common.escHtml(info.name)}</span>` +
-          `<span class="tag" style="color:${info.color}">${Common.escHtml(info.tag)}</span></div>` +
+          `<span class="tag" style="color:${info.color}">${Common.escHtml(info.tag)}</span>` +
+          `<button class="close" aria-label="Close">✕</button></div>` +
           rows.join('') +
           (foot.length
             ? `<div class="row sub">${foot.map((f) => `<span>${f}</span>`).join('')}</div>`
@@ -1798,15 +1861,46 @@
         const sun = BODIES[0];
         if (sun.alt > -6) mode += ' · daylight';
         parts.push(mode);
-        statusEl.innerHTML = parts.map((p) => `<div>${p}</div>`).join('');
+        if (controlsDlg.open) statusEl.innerHTML = parts.map((p) => `<div>${p}</div>`).join('');
+        // The status lives in the layers panel; anything that needs doing pops up once.
+        if (satError) warnOnce('sat', satError);
+        if (/not allowed|unavailable/.test(locNote))
+          warnOnce('loc', `${locNote.split(' · ').pop()}: showing the sky from ${observerPlace()}`);
+        if (motionActive() && !sensor.absolute) {
+          if (sensor.heading === null && performance.now() - sensor.liveAt > 3000)
+            warnOnce('compass', 'no compass: drag sideways to line up the sky');
+          else if (sensor.heading !== null && !sensor.calibrated)
+            warnOnce('calib', 'tip the phone toward the horizon a moment to set the compass');
+        }
+      }
+      const observerPlace = () =>
+        locNote.startsWith('default') ? 'Los Angeles' : 'where you last allowed location';
+      // Each warning shows once, one after another.
+      const warned = new Set();
+      const warnQueue = [];
+      let warnShowing = false;
+      function warnOnce(key, text) {
+        if (warned.has(key)) return;
+        warned.add(key);
+        warnQueue.push(text);
+        nextWarn();
+      }
+      function nextWarn() {
+        if (warnShowing || !warnQueue.length) return;
+        warnShowing = true;
+        toast(warnQueue.shift(), 4500);
+        setTimeout(() => {
+          warnShowing = false;
+          nextWarn();
+        }, 4800);
       }
 
       let toastTimer = 0;
-      function toast(text) {
+      function toast(text, ms = 1400) {
         toastEl.textContent = text;
         toastEl.classList.remove('hidden');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 1400);
+        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), ms);
       }
 
       // ---------- input ----------
@@ -1893,7 +1987,7 @@
       }
 
       function tapAt(x, y) {
-        const hit = nearest(x, y, 36);
+        const hit = nearest(x, y, 40);
         if (hit) select(hit);
         else if (selected) select(null);
       }
@@ -1955,6 +2049,7 @@
         else if (k === 'c') toggleCamera();
         else if (k === 'r') toggleRed();
         else if (k === 'o') toggleSatOnly();
+        else if (k === 'v') openControls();
         else if (k === 'a') toggle('minor', 'asteroids, comets & meteor showers');
         else if (k === 'escape' && selected) select(null);
       });
@@ -1965,6 +2060,7 @@
         opts[key] = !opts[key];
         store.set(key, opts[key]);
         toast(`${label} ${opts[key] ? 'on' : 'off'}`);
+        updateHint();
       }
       function cycleSats() {
         opts.satMode = SAT_MODES[(SAT_MODES.indexOf(opts.satMode) + 1) % SAT_MODES.length];
@@ -1976,6 +2072,7 @@
         opts.extras = !opts.extras;
         store.set('extras', opts.extras);
         toast(opts.extras ? 'loading debris clouds…' : 'debris clouds off');
+        updateHint();
         if (worker && workerReady) worker.postMessage({ type: 'load', extras: opts.extras });
       }
       function toggleMotion() {
@@ -2002,6 +2099,7 @@
         opts.red = !opts.red;
         store.set('red', opts.red);
         document.body.classList.toggle('red', opts.red);
+        updateHint();
       }
       document.body.classList.toggle('red', opts.red);
 
@@ -2042,6 +2140,7 @@
           toast('camera off');
         } else if (await startCamera()) toast('camera on');
         else toast('no camera');
+        updateHint();
       }
 
       function listenOrientation() {
@@ -2102,27 +2201,84 @@
         updateStatus();
       });
 
-      // ---------- hint bar, help, find ----------
+      // ---------- show/hide panel, help, find ----------
 
+      const controlsDlg = $('controls');
+      const SWITCHES = [
+        { label: 'stars, Sun, Moon & planets', on: () => !opts.satOnly, act: toggleSatOnly },
+        {
+          label: 'constellation lines',
+          on: () => opts.lines,
+          act: () => toggle('lines', 'constellation lines'),
+          off: () => opts.satOnly,
+        },
+        {
+          label: 'asteroids, comets & meteor showers',
+          on: () => opts.minor,
+          act: () => toggle('minor', 'asteroids, comets & meteor showers'),
+          off: () => opts.satOnly,
+        },
+        { label: 'debris clouds', on: () => opts.extras, act: toggleExtras },
+        { label: 'altitude–azimuth grid', on: () => opts.grid, act: () => toggle('grid', 'grid') },
+        { label: 'camera', on: () => cameraOn, act: toggleCamera },
+        {
+          label: 'follow the phone',
+          on: () => useMotion,
+          act: toggleMotion,
+          hide: () => !sensor.live,
+        },
+        { label: 'red night mode', on: () => opts.red, act: toggleRed },
+      ];
+      const SAT_LABELS = {
+        all: 'all',
+        'no starlink': 'no Starlink',
+        sunlit: 'sunlit',
+        none: 'none',
+      };
+      // Redraw the panel's switches from the current settings.
       function updateHint() {
-        $('hb-sats-label').textContent = `satellites: ${opts.satMode}`;
-        $('hb-only-label').textContent = opts.satOnly ? 'whole sky' : 'only satellites';
-        $('hb-motion-label').textContent = useMotion ? 'motion on' : 'motion off';
-        $('hb-motion').style.display = sensor.live ? '' : 'none';
-        $('hb-motion').previousElementSibling.style.display = sensor.live ? '' : 'none';
+        $('switches').innerHTML = SWITCHES.map((sw, i) =>
+          sw.hide && sw.hide()
+            ? ''
+            : `<button class="switch" data-i="${i}" aria-pressed="${!!sw.on()}"${
+                sw.off && sw.off() ? ' disabled' : ''
+              }><span>${sw.label}</span><span class="knob"></span></button>`
+        ).join('');
+        $('sat-modes').innerHTML = SAT_MODES.map(
+          (m) =>
+            `<button data-mode="${m}" aria-pressed="${opts.satMode === m}">${SAT_LABELS[m]}</button>`
+        ).join('');
       }
-      Common.initHintBar({
-        hintEl: $('hint'),
-        hintZoneEl: $('hint-zone'),
-        hideDelay: 4000,
+      $('switches').addEventListener('click', (e) => {
+        const b = e.target.closest('.switch');
+        if (b && !b.disabled) SWITCHES[Number(b.dataset.i)].act();
       });
-      Common.initHelpModal({ dialogEl: $('help'), buttonEl: $('hb-help'), openFirst: false });
-      $('hb-find').addEventListener('click', () => openFind());
-      $('hb-sats').addEventListener('click', cycleSats);
-      $('hb-lines').addEventListener('click', () => toggle('lines', 'constellation lines'));
-      $('hb-motion').addEventListener('click', toggleMotion);
-      $('hb-red').addEventListener('click', toggleRed);
-      $('hb-only').addEventListener('click', toggleSatOnly);
+      $('sat-modes').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-mode]');
+        if (!b) return;
+        opts.satMode = b.dataset.mode;
+        store.set('satMode', opts.satMode);
+        updateHint();
+      });
+      function openControls() {
+        if (controlsDlg.open) return controlsDlg.close();
+        updateHint();
+        controlsDlg.showModal();
+        updateStatus();
+      }
+      controlsDlg.addEventListener('click', (e) => {
+        if (e.target === controlsDlg || e.target.closest('[data-close]')) controlsDlg.close();
+      });
+      const help = Common.initHelpModal({ dialogEl: $('help'), openFirst: false });
+      $('btn-help').addEventListener('click', () => {
+        controlsDlg.close();
+        help.open();
+      });
+      $('btn-layers').addEventListener('click', openControls);
+      $('btn-find').addEventListener('click', () => openFind());
+      cardEl.addEventListener('click', (e) => {
+        if (e.target.closest('.close')) select(null);
+      });
 
       const findDlg = $('find');
       const findInput = $('find-input');
