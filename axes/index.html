@@ -261,7 +261,7 @@
       const gridRect = document.getElementById('grid');
       const gridLabel = document.getElementById('hb-grid-label');
 
-      const opts = { grid: false, ticks: true, negative: false };
+      const opts = { grid: false, ticks: true, negative: true };
       // Each set of axes: origin as a fraction of the window, so a resize
       // keeps them in place relative to the page, and length in pixels.
       let axes = [];
@@ -575,10 +575,10 @@
         {
           id: nextId++,
           fx: 0.5,
-          fy: 0.55,
+          fy: 0.5,
           len: Math.max(STEP * 2, Math.round(Math.min(W(), H()) / 4 / STEP) * STEP),
           ticks: true,
-          negative: false,
+          negative: opts.negative,
         },
       ];
       layoutGrid();
