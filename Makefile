@@ -3,7 +3,7 @@ PRETTIER := npx --yes prettier@$(PRETTIER_VERSION)
 HTML_VALIDATE_VERSION := 11.5.3
 HTML_VALIDATE := npx --yes html-validate@$(HTML_VALIDATE_VERSION)
 
-.PHONY: format format-check html-check syntax-check readme-check check sitemap readme til fonts-added clueward-test
+.PHONY: format format-check html-check syntax-check readme-check check sitemap readme til fonts-added clueward-test sky-stars
 
 format:
 	$(PRETTIER) --write .
@@ -41,3 +41,7 @@ fonts-added:
 # matcher's model on first run, so it isn't part of `make check`.
 clueward-test:
 	node scripts/test-clueward-matcher.js
+
+# Rebuilds sky/stars.json (the /sky/ star catalogue) from d3-celestial's data.
+sky-stars:
+	node scripts/build-sky-stars.js
