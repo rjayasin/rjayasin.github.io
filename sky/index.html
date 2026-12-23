@@ -501,7 +501,7 @@
       const $ = (id) => document.getElementById(id);
       const canvas = $('sky');
       const ctx = canvas.getContext('2d');
-      const video = $('cam');
+      let video = $('cam'); // replaced for each stream: see showStream
       const statusEl = $('status');
       const cardEl = $('card');
       const toastEl = $('toast');
@@ -2141,6 +2141,32 @@
       // ---------- sensors, camera, location ----------
 
       let stream = null;
+      // Show the stream in a new <video>. iOS 27 paints the camera at 9/16 size
+      // in one that has already shown it (webkit.org/b/330932), and coming back
+      // to the page does the same.
+      function showStream() {
+        if (!stream) return;
+        const old = video;
+        video = old.cloneNode(false);
+        video.muted = true;
+        video.srcObject = stream;
+        old.replaceWith(video);
+        old.srcObject = null;
+        video.play().catch(() => {});
+      }
+      // Back on the page: the same stream if it's still going (a new one could
+      // ask for permission again), or else a new one.
+      async function resumeCamera() {
+        if (!cameraOn) return;
+        const track = stream.getVideoTracks()[0];
+        if (track.readyState === 'live') {
+          if (!track.muted) showStream(); // otherwise 'unmute' does
+          return;
+        }
+        stopCamera();
+        await startCamera();
+        updateHint();
+      }
       async function startCamera() {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
         try {
@@ -2152,8 +2178,9 @@
             },
             audio: false,
           });
-          video.srcObject = stream;
-          video.play().catch(() => {});
+          // iOS mutes the track while the page is away.
+          stream.getVideoTracks()[0].addEventListener('unmute', showStream);
+          showStream();
           cameraOn = true;
           document.body.classList.add('camera');
           return true;
@@ -2487,6 +2514,7 @@
 
       document.addEventListener('visibilitychange', () => {
         if (worker && workerReady) worker.postMessage({ type: 'run', on: !document.hidden });
+        if (!document.hidden) resumeCamera();
       });
 
       setObserver(observer, locNote);
