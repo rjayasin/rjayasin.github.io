@@ -1933,26 +1933,24 @@
               .map((x) => `<span>${Common.escHtml(x)}</span>`)
               .join('')}</div>`
         );
-        if (info.az !== undefined) {
-          rows.push(
-            `<div class="row sub"><span>az ${Math.round(info.az)}° ${compassPoint(
-              info.az
-            )}</span><span>alt ${Math.round(info.alt)}°</span></div>`
+        // Where it is, and a link to read more, share the last line.
+        const last = [];
+        if (info.az !== undefined)
+          last.push(
+            `az ${Math.round(info.az)}° ${compassPoint(info.az)}`,
+            `alt ${Math.round(info.alt)}°`
           );
-        }
-        const foot = [];
         if (info.link)
-          foot.push(
+          last.push(
             `<a href="${info.link}" target="_blank" rel="noopener">${info.linkText || 'more'} ↗</a>`
           );
+        if (last.length)
+          rows.push(`<div class="row sub">${last.map((x) => `<span>${x}</span>`).join('')}</div>`);
         cardEl.innerHTML =
           `<div class="name"><span>${Common.escHtml(info.name)}</span>` +
           `<span class="tag" style="color:${info.color}">${Common.escHtml(info.tag)}</span>` +
           `<button class="close" aria-label="Close">✕</button></div>` +
-          rows.join('') +
-          (foot.length
-            ? `<div class="row sub">${foot.map((f) => `<span>${f}</span>`).join('')}</div>`
-            : '');
+          rows.join('');
         cardEl.classList.remove('hidden');
       }
 
