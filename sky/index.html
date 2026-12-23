@@ -122,6 +122,9 @@
         content: ' · ';
         color: #555c68;
       }
+      #card .row span[hidden] + span::before {
+        content: none;
+      }
       #card a {
         color: #9cc3ff;
       }
@@ -442,7 +445,22 @@
       <canvas id="sky"></canvas>
     </div>
     <div id="top">
-      <div id="card" class="panel ui hidden"></div>
+      <div id="card" class="panel ui hidden">
+        <div class="name">
+          <span id="card-name"></span>
+          <span class="tag" id="card-tag"></span>
+          <button class="close" aria-label="Close">✕</button>
+        </div>
+        <div id="card-rows"></div>
+        <div class="row sub">
+          <span id="card-az"></span><span id="card-alt"></span
+          ><span id="card-more"
+            ><a href="https://en.wikipedia.org/" target="_blank" rel="noopener"
+              >Wikipedia ↗</a
+            ></span
+          >
+        </div>
+      </div>
     </div>
     <div id="toast" class="panel ui hidden"></div>
     <div id="dock" class="ui">
@@ -1924,38 +1942,40 @@
         return null;
       }
 
+      // Runs several times a second, so it changes the card in place: replacing
+      // the link or the close button under a finger would lose the tap.
       function renderCard(target) {
         const info = describe(target);
-        if (!info) {
-          cardEl.classList.add('hidden');
-          return;
-        }
-        const rows = info.rows.map(
-          (r) =>
-            `<div class="row">${r
-              .filter(Boolean)
-              .map((x) => `<span>${Common.escHtml(x)}</span>`)
-              .join('')}</div>`
-        );
+        cardEl.classList.toggle('hidden', !info);
+        if (!info) return;
+        const setText = (el, text) => {
+          if (el.textContent !== text) el.textContent = text;
+        };
+        setText($('card-name'), info.name);
+        setText($('card-tag'), info.tag);
+        $('card-tag').style.color = info.color;
+        $('card-rows').innerHTML = info.rows
+          .map(
+            (r) =>
+              `<div class="row">${r
+                .filter(Boolean)
+                .map((x) => `<span>${Common.escHtml(x)}</span>`)
+                .join('')}</div>`
+          )
+          .join('');
         // Where it is, and a link to read more, share the last line.
-        const last = [];
-        if (info.az !== undefined)
-          last.push(
-            `az ${Math.round(info.az)}° ${compassPoint(info.az)}`,
-            `alt ${Math.round(info.alt)}°`
-          );
-        if (info.link)
-          last.push(
-            `<a href="${info.link}" target="_blank" rel="noopener">${info.linkText || 'more'} ↗</a>`
-          );
-        if (last.length)
-          rows.push(`<div class="row sub">${last.map((x) => `<span>${x}</span>`).join('')}</div>`);
-        cardEl.innerHTML =
-          `<div class="name"><span>${Common.escHtml(info.name)}</span>` +
-          `<span class="tag" style="color:${info.color}">${Common.escHtml(info.tag)}</span>` +
-          `<button class="close" aria-label="Close">✕</button></div>` +
-          rows.join('');
-        cardEl.classList.remove('hidden');
+        const placed = info.az !== undefined;
+        $('card-az').hidden = $('card-alt').hidden = !placed;
+        if (placed) {
+          setText($('card-az'), `az ${Math.round(info.az)}° ${compassPoint(info.az)}`);
+          setText($('card-alt'), `alt ${Math.round(info.alt)}°`);
+        }
+        $('card-more').hidden = !info.link;
+        if (info.link) {
+          const a = $('card-more').firstElementChild;
+          if (a.href !== info.link) a.href = info.link;
+          setText(a, `${info.linkText || 'more'} ↗`);
+        }
       }
 
       function updateStatus() {
