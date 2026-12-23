@@ -1134,10 +1134,8 @@
       let satNote = 'loading satellites…';
       let satError = '';
       const KIND_NAMES = ['satellite', 'Starlink', 'space station', 'debris', 'rocket body'];
-      // Bright and far apart in hue, to stand out from the stars; edged in
-      // black for when the camera shows a bright sky.
+      // Bright and far apart in hue, to stand out from the stars.
       const KIND_COLORS = ['#3dffa0', '#00a8ff', '#ffe600', '#ff8a70', '#ff9cf5'];
-      const EDGE = 'rgba(0,0,0,0.8)';
       // How solid a satellite looks, from full shadow (0) to full sunlight (1).
       const satAlpha = (lit) => 0.55 + 0.45 * lit;
 
@@ -1499,8 +1497,6 @@
               ctx.globalAlpha = 1;
             }
             const s = kind === 2 ? 5 : 3.5;
-            ctx.fillStyle = EDGE;
-            ctx.fillRect(x - s / 2 - 1, y - s / 2 - 1, s + 2, s + 2);
             ctx.globalAlpha = satAlpha(lit);
             ctx.fillStyle = color;
             ctx.fillRect(x - s / 2, y - s / 2, s, s);
@@ -1508,7 +1504,7 @@
             const id = sat.ids[i];
             picks.push({ type: 'sat', key: id, x, y, bonus: kind === 2 ? 14 : 8 });
             if (kind === 2) {
-              labels.push({ x, y, r: 6, text: sat.names[i], color, edge: true, pri: 40 });
+              labels.push({ x, y, r: 6, text: sat.names[i], color, pri: 40 });
             } else {
               near.push({ i, x, y, d2: (x - cx) ** 2 + (y - cy) ** 2, color });
             }
@@ -1522,7 +1518,6 @@
               r: 5,
               text: sat.names[s.i],
               color: s.color,
-              edge: true,
               pri: 20 - s.d2 / 1e4,
             });
           }
@@ -1704,15 +1699,8 @@
             if (!free(box)) continue;
           }
           boxes.push(box);
-          if (l.edge) {
-            ctx.strokeStyle = EDGE;
-            ctx.lineWidth = 3;
-            ctx.lineJoin = 'round';
-            ctx.strokeText(l.text, x, y);
-          } else {
-            ctx.fillStyle = 'rgba(0,0,0,0.55)';
-            ctx.fillText(l.text, x + 1, y + 1);
-          }
+          ctx.fillStyle = 'rgba(0,0,0,0.55)';
+          ctx.fillText(l.text, x + 1, y + 1);
           ctx.fillStyle = l.color;
           ctx.fillText(l.text, x, y);
         }
