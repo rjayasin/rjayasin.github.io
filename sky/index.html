@@ -471,6 +471,7 @@
         <div id="status"></div>
         <div class="actions">
           <button id="btn-help">help</button>
+          <button id="btn-locate">use my location</button>
           <button data-close>done</button>
         </div>
       </div>
@@ -635,6 +636,8 @@
       let observer = store.get('loc', null);
       let locNote = observer ? 'last known location' : 'default: Los Angeles';
       if (!observer) observer = { lat: 34.05, lon: -118.24, hKm: 0.1 };
+      let locProblem = ''; // why there's no fix from the phone, if there isn't
+      let locError = ''; // the browser's own words for it, shown in the layers panel
       let declination = 0;
       function setObserver(o, note) {
         observer = o;
@@ -1856,6 +1859,11 @@
           observer.lon
         ).toFixed(2)}°${observer.lon >= 0 ? 'E' : 'W'} · ${locNote}`;
         parts.push(loc);
+        if (locProblem) {
+          const fix = locProblem === LOC_BLOCKED && IS_IOS ? `. ${IOS_LOCATION_FIX}` : '';
+          const why = locError ? ` (${Common.escHtml(locError)})` : '';
+          parts.push(`<span class="warn">${locProblem}${why}${fix}</span>`);
+        }
         let mode;
         if (motionActive()) {
           if (sensor.absolute) mode = 'following the phone';
@@ -1873,8 +1881,8 @@
         if (controlsDlg.open) statusEl.innerHTML = parts.map((p) => `<div>${p}</div>`).join('');
         // The status lives in the layers panel; anything that needs doing pops up once.
         if (satError) warnOnce('sat', satError);
-        if (/not allowed|unavailable/.test(locNote))
-          warnOnce('loc', `${locNote.split(' · ').pop()}: showing the sky from ${observerPlace()}`);
+        if (locProblem)
+          warnOnce('loc', `${locProblem}: showing the sky from ${observerPlace()} (see layers)`);
         if (motionActive() && !sensor.absolute) {
           if (sensor.heading === null && performance.now() - sensor.liveAt > 3000)
             warnOnce('compass', 'no compass: drag sideways to line up the sky');
@@ -2145,7 +2153,7 @@
             audio: false,
           });
           video.srcObject = stream;
-          await video.play().catch(() => {});
+          video.play().catch(() => {});
           cameraOn = true;
           document.body.classList.add('camera');
           return true;
@@ -2187,39 +2195,83 @@
         return Promise.resolve(true);
       }
 
+      const LOC_BLOCKED = 'location blocked';
+      const LOC_NO_FIX = 'no location fix yet';
+      // Only iOS gates motion behind a permission call.
+      const IS_IOS =
+        !!window.DeviceOrientationEvent &&
+        typeof DeviceOrientationEvent.requestPermission === 'function';
+      const IOS_LOCATION_FIX =
+        'In Settings › Privacy & Security › Location Services, turn it on and set Safari Websites ' +
+        '(or your browser) to While Using; in Safari’s page menu, set Website Settings › Location ' +
+        'to Ask. Then reload';
+
+      // Watch until the first fix rather than asking once: iOS reports "position
+      // unavailable" while it is still working one out, which ends a one-shot
+      // request but not a watch.
+      let locWatch = null;
+      let locTimer = 0;
+      function stopLocating() {
+        if (locWatch !== null) navigator.geolocation.clearWatch(locWatch);
+        locWatch = null;
+        clearTimeout(locTimer);
+        locTimer = 0;
+      }
       function locate() {
-        if (!navigator.geolocation) return;
-        navigator.geolocation.getCurrentPosition(
+        if (!navigator.geolocation) {
+          locProblem = 'this browser has no location';
+          updateStatus();
+          return;
+        }
+        stopLocating();
+        locProblem = locError = '';
+        warned.delete('loc');
+        const noFix = () => {
+          locProblem = LOC_NO_FIX; // still watching: a late fix clears it
+          updateStatus();
+        };
+        locWatch = navigator.geolocation.watchPosition(
           (pos) => {
+            stopLocating();
             const c = pos.coords;
             const o = { lat: c.latitude, lon: c.longitude, hKm: (c.altitude || 0) / 1000 };
             store.set('loc', o);
+            locProblem = locError = '';
             setObserver(o, 'your location');
             updateStatus();
           },
           (err) => {
             console.warn('location', err);
-            locNote += err.code === 1 ? ' · location not allowed' : ' · location unavailable';
-            updateStatus();
+            locError = `error ${err.code}: ${err.message}`;
+            if (err.code === err.PERMISSION_DENIED) {
+              stopLocating();
+              locProblem = LOC_BLOCKED;
+              updateStatus();
+            } else if (err.code === err.TIMEOUT) noFix();
+            else if (!locTimer) locTimer = setTimeout(noFix, 15000);
           },
-          { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60e3 }
+          { enableHighAccuracy: false, timeout: 20000, maximumAge: 10 * 60e3 }
         );
+        updateStatus();
       }
+      $('btn-locate').addEventListener('click', locate);
 
-      $('go').addEventListener('click', () => {
+      $('go').addEventListener('click', async () => {
         const motion = requestMotion(); // first, while the tap still counts
         $('start').hidden = true;
+        // One permission prompt at a time, so none is lost behind another and a
+        // warning isn't over before the last prompt is answered.
+        const ok = await motion;
         // A laptop's webcam faces the user, not the sky: phones and tablets only.
-        if (matchMedia('(pointer: coarse)').matches) startCamera();
+        if (matchMedia('(pointer: coarse)').matches) await startCamera();
         locate();
-        motion.then((ok) => {
-          setTimeout(() => {
-            if (sensor.live) return;
-            toast(
-              ok ? 'no motion sensors: drag to look around' : 'motion not allowed: drag to look'
-            );
-          }, 2000);
-        });
+        setTimeout(() => {
+          if (sensor.live) return;
+          warnOnce(
+            'motion',
+            ok ? 'no motion sensors: drag to look around' : 'motion not allowed: drag to look'
+          );
+        }, 2000);
       });
       $('browse').addEventListener('click', () => {
         $('start').hidden = true;
