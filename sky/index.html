@@ -322,12 +322,19 @@
       .help-modal .seg button,
       .help-modal .actions button {
         position: relative;
+        display: grid;
+        place-items: center;
         margin: 0;
         min-height: 28px;
         border-radius: 6px;
         font-size: 11px;
         line-height: 1.2;
         touch-action: manipulation;
+      }
+      /* Center labels by their letters, not the line box, whose spare room above
+         and below varies by font. */
+      #controls button > span:not(.knob) {
+        text-box: trim-both cap alphabetic;
       }
       .seg button::after,
       .actions button::after {
@@ -533,8 +540,8 @@
         <div class="seg" id="sat-modes"></div>
         <div id="status"></div>
         <div class="actions">
-          <button id="btn-help">help</button>
-          <button id="btn-locate">use my location</button>
+          <button id="btn-help"><span>help</span></button>
+          <button id="btn-locate"><span>use my location</span></button>
         </div>
       </div>
     </dialog>
@@ -2416,7 +2423,7 @@
           (m) =>
             `<button data-mode="${m}" aria-pressed="${opts.satMode === m}"${
               opts.sats ? '' : ' disabled'
-            }>${SAT_LABELS[m]}</button>`
+            }><span>${SAT_LABELS[m]}</span></button>`
         ).join('');
       }
       $('switches').addEventListener('click', (e) => {
