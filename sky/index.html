@@ -103,10 +103,14 @@
         align-items: center;
         gap: 8px;
       }
+      /* Center the name and its tag by their letters, whatever the font. */
+      #card .name > span {
+        text-box: trim-both cap alphabetic;
+      }
       #card .name .tag {
         font-size: 10px;
-        padding: 1px 6px;
-        border-radius: 8px;
+        padding: 5px 7px;
+        border-radius: 9px;
         border: 1px solid currentColor;
         opacity: 0.8;
         white-space: nowrap;
@@ -1114,7 +1118,7 @@
       const KIND_NAMES = ['satellite', 'Starlink', 'space station', 'debris', 'rocket body'];
       // Bright and far apart in hue, to stand out from the stars; edged in
       // black for when the camera shows a bright sky.
-      const KIND_COLORS = ['#3dffa0', '#4fd8ff', '#ffe600', '#ff8a70', '#ff9cf5'];
+      const KIND_COLORS = ['#3dffa0', '#00a8ff', '#ffe600', '#ff8a70', '#ff9cf5'];
       const EDGE = 'rgba(0,0,0,0.8)';
       // How solid a satellite looks, from full shadow (0) to full sunlight (1).
       const satAlpha = (lit) => 0.55 + 0.45 * lit;
