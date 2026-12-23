@@ -318,15 +318,26 @@
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 6px;
       }
-      .help-modal .seg button {
+      /* Small text buttons, with a taller tap area than they look. */
+      .help-modal .seg button,
+      .help-modal .actions button {
+        position: relative;
         margin: 0;
-        min-height: 44px;
-        padding: 4px 2px;
-        border-radius: 8px;
-        border: 1px solid rgba(128, 128, 128, 0.35);
+        min-height: 28px;
+        border-radius: 6px;
         font-size: 11px;
         line-height: 1.2;
         touch-action: manipulation;
+      }
+      .seg button::after,
+      .actions button::after {
+        content: '';
+        position: absolute;
+        inset: -8px 0;
+      }
+      .help-modal .seg button {
+        padding: 4px 2px;
+        border: 1px solid rgba(128, 128, 128, 0.35);
       }
       .help-modal .seg button:disabled {
         opacity: 0.4;
@@ -352,10 +363,7 @@
         margin-top: 16px;
       }
       .help-modal .actions button {
-        margin: 0;
-        min-height: 44px;
-        padding: 0 18px;
-        touch-action: manipulation;
+        padding: 4px 10px;
       }
       #card .close {
         margin: -8px -10px -8px auto;
