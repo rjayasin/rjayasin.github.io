@@ -122,6 +122,9 @@
         content: ' · ';
         color: #555c68;
       }
+      #card .row span[hidden] + span::before {
+        content: none;
+      }
       #card a {
         color: #9cc3ff;
       }
@@ -442,7 +445,22 @@
       <canvas id="sky"></canvas>
     </div>
     <div id="top">
-      <div id="card" class="panel ui hidden"></div>
+      <div id="card" class="panel ui hidden">
+        <div class="name">
+          <span id="card-name"></span>
+          <span class="tag" id="card-tag"></span>
+          <button class="close" aria-label="Close">✕</button>
+        </div>
+        <div id="card-rows"></div>
+        <div class="row sub">
+          <span id="card-az"></span><span id="card-alt"></span
+          ><span id="card-more"
+            ><a href="https://en.wikipedia.org/" target="_blank" rel="noopener"
+              >Wikipedia ↗</a
+            ></span
+          >
+        </div>
+      </div>
     </div>
     <div id="toast" class="panel ui hidden"></div>
     <div id="dock" class="ui">
@@ -1116,10 +1134,8 @@
       let satNote = 'loading satellites…';
       let satError = '';
       const KIND_NAMES = ['satellite', 'Starlink', 'space station', 'debris', 'rocket body'];
-      // Bright and far apart in hue, to stand out from the stars; edged in
-      // black for when the camera shows a bright sky.
+      // Bright and far apart in hue, to stand out from the stars.
       const KIND_COLORS = ['#3dffa0', '#00a8ff', '#ffe600', '#ff8a70', '#ff9cf5'];
-      const EDGE = 'rgba(0,0,0,0.8)';
       // How solid a satellite looks, from full shadow (0) to full sunlight (1).
       const satAlpha = (lit) => 0.55 + 0.45 * lit;
 
@@ -1481,8 +1497,6 @@
               ctx.globalAlpha = 1;
             }
             const s = kind === 2 ? 5 : 3.5;
-            ctx.fillStyle = EDGE;
-            ctx.fillRect(x - s / 2 - 1, y - s / 2 - 1, s + 2, s + 2);
             ctx.globalAlpha = satAlpha(lit);
             ctx.fillStyle = color;
             ctx.fillRect(x - s / 2, y - s / 2, s, s);
@@ -1490,7 +1504,7 @@
             const id = sat.ids[i];
             picks.push({ type: 'sat', key: id, x, y, bonus: kind === 2 ? 14 : 8 });
             if (kind === 2) {
-              labels.push({ x, y, r: 6, text: sat.names[i], color, edge: true, pri: 40 });
+              labels.push({ x, y, r: 6, text: sat.names[i], color, pri: 40 });
             } else {
               near.push({ i, x, y, d2: (x - cx) ** 2 + (y - cy) ** 2, color });
             }
@@ -1504,7 +1518,6 @@
               r: 5,
               text: sat.names[s.i],
               color: s.color,
-              edge: true,
               pri: 20 - s.d2 / 1e4,
             });
           }
@@ -1686,15 +1699,8 @@
             if (!free(box)) continue;
           }
           boxes.push(box);
-          if (l.edge) {
-            ctx.strokeStyle = EDGE;
-            ctx.lineWidth = 3;
-            ctx.lineJoin = 'round';
-            ctx.strokeText(l.text, x, y);
-          } else {
-            ctx.fillStyle = 'rgba(0,0,0,0.55)';
-            ctx.fillText(l.text, x + 1, y + 1);
-          }
+          ctx.fillStyle = 'rgba(0,0,0,0.55)';
+          ctx.fillText(l.text, x + 1, y + 1);
           ctx.fillStyle = l.color;
           ctx.fillText(l.text, x, y);
         }
@@ -1924,38 +1930,40 @@
         return null;
       }
 
+      // Runs several times a second, so it changes the card in place: replacing
+      // the link or the close button under a finger would lose the tap.
       function renderCard(target) {
         const info = describe(target);
-        if (!info) {
-          cardEl.classList.add('hidden');
-          return;
-        }
-        const rows = info.rows.map(
-          (r) =>
-            `<div class="row">${r
-              .filter(Boolean)
-              .map((x) => `<span>${Common.escHtml(x)}</span>`)
-              .join('')}</div>`
-        );
+        cardEl.classList.toggle('hidden', !info);
+        if (!info) return;
+        const setText = (el, text) => {
+          if (el.textContent !== text) el.textContent = text;
+        };
+        setText($('card-name'), info.name);
+        setText($('card-tag'), info.tag);
+        $('card-tag').style.color = info.color;
+        $('card-rows').innerHTML = info.rows
+          .map(
+            (r) =>
+              `<div class="row">${r
+                .filter(Boolean)
+                .map((x) => `<span>${Common.escHtml(x)}</span>`)
+                .join('')}</div>`
+          )
+          .join('');
         // Where it is, and a link to read more, share the last line.
-        const last = [];
-        if (info.az !== undefined)
-          last.push(
-            `az ${Math.round(info.az)}° ${compassPoint(info.az)}`,
-            `alt ${Math.round(info.alt)}°`
-          );
-        if (info.link)
-          last.push(
-            `<a href="${info.link}" target="_blank" rel="noopener">${info.linkText || 'more'} ↗</a>`
-          );
-        if (last.length)
-          rows.push(`<div class="row sub">${last.map((x) => `<span>${x}</span>`).join('')}</div>`);
-        cardEl.innerHTML =
-          `<div class="name"><span>${Common.escHtml(info.name)}</span>` +
-          `<span class="tag" style="color:${info.color}">${Common.escHtml(info.tag)}</span>` +
-          `<button class="close" aria-label="Close">✕</button></div>` +
-          rows.join('');
-        cardEl.classList.remove('hidden');
+        const placed = info.az !== undefined;
+        $('card-az').hidden = $('card-alt').hidden = !placed;
+        if (placed) {
+          setText($('card-az'), `az ${Math.round(info.az)}° ${compassPoint(info.az)}`);
+          setText($('card-alt'), `alt ${Math.round(info.alt)}°`);
+        }
+        $('card-more').hidden = !info.link;
+        if (info.link) {
+          const a = $('card-more').firstElementChild;
+          if (a.href !== info.link) a.href = info.link;
+          setText(a, `${info.linkText || 'more'} ↗`);
+        }
       }
 
       function updateStatus() {
