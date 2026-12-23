@@ -192,23 +192,21 @@
         text-decoration-style: dotted;
         text-underline-offset: 2px;
       }
-      /* Two buttons that stay on screen: find, and the show/hide panel. */
+      /* The one button that stays on screen opens the settings. */
       #dock {
         position: fixed;
         right: calc(env(safe-area-inset-right) + 12px);
         bottom: calc(env(safe-area-inset-bottom) + 14px);
-        display: flex;
-        gap: 10px;
         z-index: 3;
       }
       .fab {
-        font: inherit;
-        font-size: 13px;
+        display: grid;
+        place-items: center;
         color: #dfe6f0;
-        min-width: 64px;
-        min-height: 44px;
-        padding: 0 16px;
-        border-radius: 22px;
+        width: 48px;
+        height: 48px;
+        padding: 0;
+        border-radius: 50%;
         border: 1px solid rgba(255, 255, 255, 0.14);
         background: rgba(10, 12, 18, 0.72);
         -webkit-backdrop-filter: blur(8px);
@@ -219,12 +217,50 @@
       .fab:active {
         background: rgba(40, 46, 58, 0.85);
       }
+      .icon {
+        display: block;
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
       #controls {
         width: min(380px, calc(100vw - 24px));
         outline: none;
       }
       #controls h2 {
         margin: 0 0 6px;
+      }
+      /* Title, find and close, in reach however far the panel is scrolled. */
+      #controls .help-modal-inner {
+        background: inherit;
+      }
+      #controls .bar {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        margin: -20px -22px 0;
+        padding: 6px 10px 2px 22px;
+        background: inherit;
+      }
+      #controls .bar h2 {
+        flex: 1;
+        margin: 0;
+      }
+      #controls .bar button {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        margin: 0;
+        padding: 0;
+        border: none;
+        touch-action: manipulation;
       }
       #switches,
       #sat-modes {
@@ -282,15 +318,33 @@
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 6px;
       }
-      .help-modal .seg button {
+      /* Small text buttons, with a taller tap area than they look. */
+      .help-modal .seg button,
+      .help-modal .actions button {
+        position: relative;
+        display: grid;
+        place-items: center;
         margin: 0;
-        min-height: 44px;
-        padding: 4px 2px;
-        border-radius: 8px;
-        border: 1px solid rgba(128, 128, 128, 0.35);
+        min-height: 28px;
+        border-radius: 6px;
         font-size: 11px;
         line-height: 1.2;
         touch-action: manipulation;
+      }
+      /* Center labels by their letters, not the line box, whose spare room above
+         and below varies by font. */
+      #controls button > span:not(.knob) {
+        text-box: trim-both cap alphabetic;
+      }
+      .seg button::after,
+      .actions button::after {
+        content: '';
+        position: absolute;
+        inset: -8px 0;
+      }
+      .help-modal .seg button {
+        padding: 4px 2px;
+        border: 1px solid rgba(128, 128, 128, 0.35);
       }
       .help-modal .seg button:disabled {
         opacity: 0.4;
@@ -316,10 +370,7 @@
         margin-top: 16px;
       }
       .help-modal .actions button {
-        margin: 0;
-        min-height: 44px;
-        padding: 0 18px;
-        touch-action: manipulation;
+        padding: 4px 10px;
       }
       #card .close {
         margin: -8px -10px -8px auto;
@@ -391,8 +442,14 @@
     </div>
     <div id="toast" class="panel ui hidden"></div>
     <div id="dock" class="ui">
-      <button class="fab" id="btn-find">find</button>
-      <button class="fab" id="btn-layers" aria-haspopup="dialog">layers</button>
+      <button class="fab" id="btn-settings" aria-haspopup="dialog" aria-label="Settings">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M10.4 5.0L10.6 2.3L13.4 2.3L13.6 5.0L15.8 5.9L17.9 4.2L19.8 6.1L18.1 8.2L19.0 10.4L21.7 10.6L21.7 13.4L19.0 13.6L18.1 15.8L19.8 17.9L17.9 19.8L15.8 18.1L13.6 19.0L13.4 21.7L10.6 21.7L10.4 19.0L8.2 18.1L6.1 19.8L4.2 17.9L5.9 15.8L5.0 13.6L2.3 13.4L2.3 10.6L5.0 10.4L5.9 8.2L4.2 6.1L6.1 4.2L8.2 5.9Z"
+          />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      </button>
     </div>
     <div id="start" class="ui">
       <div class="panel">
@@ -413,8 +470,8 @@
         <h2 id="help-title">sky</h2>
         <p>
           A sky map that follows your phone. Tap a star, planet or satellite to see what it is; an
-          arrow points the way when it’s off screen. <b>layers</b> shows and hides things,
-          <b>find</b> searches.
+          arrow points the way when it’s off screen. The gear opens the settings: what to show, and
+          a magnifying glass to search.
         </p>
         <dl>
           <dt>tap</dt>
@@ -446,7 +503,7 @@
           <dt><b>r</b></dt>
           <dd>red night mode</dd>
           <dt><b>v</b></dt>
-          <dd>the show/hide panel (<b>layers</b>)</dd>
+          <dd>settings (the gear): show and hide things</dd>
           <dt><b>←</b> <b>→</b> <b>↑</b> <b>↓</b> <b>+</b> <b>−</b></dt>
           <dd>look around and zoom</dd>
         </dl>
@@ -464,15 +521,27 @@
     </dialog>
     <dialog class="help-modal" id="controls" aria-labelledby="controls-title" tabindex="-1">
       <div class="help-modal-inner">
-        <h2 id="controls-title">show</h2>
+        <div class="bar">
+          <h2 id="controls-title">settings</h2>
+          <button id="btn-find" aria-label="Find" aria-haspopup="dialog">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="M15.5 15.5L21 21" />
+            </svg>
+          </button>
+          <button data-close aria-label="Close">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 5L19 19M19 5L5 19" />
+            </svg>
+          </button>
+        </div>
         <div id="switches"></div>
         <h2>which satellites</h2>
         <div class="seg" id="sat-modes"></div>
         <div id="status"></div>
         <div class="actions">
-          <button id="btn-help">help</button>
-          <button id="btn-locate">use my location</button>
-          <button data-close>done</button>
+          <button id="btn-help"><span>help</span></button>
+          <button id="btn-locate"><span>use my location</span></button>
         </div>
       </div>
     </dialog>
@@ -637,7 +706,7 @@
       let locNote = observer ? 'last known location' : 'default: Los Angeles';
       if (!observer) observer = { lat: 34.05, lon: -118.24, hKm: 0.1 };
       let locProblem = ''; // why there's no fix from the phone, if there isn't
-      let locError = ''; // the browser's own words for it, shown in the layers panel
+      let locError = ''; // the browser's own words for it, shown in the settings
       let declination = 0;
       function setObserver(o, note) {
         observer = o;
@@ -1879,10 +1948,10 @@
         if (sun.alt > -6) mode += ' · daylight';
         parts.push(mode);
         if (controlsDlg.open) statusEl.innerHTML = parts.map((p) => `<div>${p}</div>`).join('');
-        // The status lives in the layers panel; anything that needs doing pops up once.
+        // The status lives in the settings; anything that needs doing pops up once.
         if (satError) warnOnce('sat', satError);
         if (locProblem)
-          warnOnce('loc', `${locProblem}: showing the sky from ${observerPlace()} (see layers)`);
+          warnOnce('loc', `${locProblem}: showing the sky from ${observerPlace()} (see settings)`);
         if (motionActive() && !sensor.absolute) {
           if (sensor.heading === null && performance.now() - sensor.liveAt > 3000)
             warnOnce('compass', 'no compass: drag sideways to line up the sky');
@@ -2354,7 +2423,7 @@
           (m) =>
             `<button data-mode="${m}" aria-pressed="${opts.satMode === m}"${
               opts.sats ? '' : ' disabled'
-            }>${SAT_LABELS[m]}</button>`
+            }><span>${SAT_LABELS[m]}</span></button>`
         ).join('');
       }
       $('switches').addEventListener('click', (e) => {
@@ -2384,7 +2453,7 @@
         controlsDlg.close();
         help.open();
       });
-      $('btn-layers').addEventListener('click', openControls);
+      $('btn-settings').addEventListener('click', openControls);
       $('btn-find').addEventListener('click', () => openFind());
       cardEl.addEventListener('click', (e) => {
         if (e.target.closest('.close')) select(null);
@@ -2397,6 +2466,7 @@
       let findActive = 0;
       function openFind() {
         if (findDlg.open) return;
+        controlsDlg.close();
         findDlg.showModal();
         findInput.value = '';
         runFind();
@@ -2484,6 +2554,8 @@
       findInput.addEventListener('input', runFind);
       findInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && findResults[findActive]) {
+          // Closing returns focus to the gear, which this Enter would then press.
+          e.preventDefault();
           choose(findResults[findActive]);
         } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault();
