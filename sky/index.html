@@ -103,10 +103,14 @@
         align-items: center;
         gap: 8px;
       }
+      /* Center the name and its tag by their letters, whatever the font. */
+      #card .name > span {
+        text-box: trim-both cap alphabetic;
+      }
       #card .name .tag {
         font-size: 10px;
-        padding: 1px 6px;
-        border-radius: 8px;
+        padding: 5px 7px;
+        border-radius: 9px;
         border: 1px solid currentColor;
         opacity: 0.8;
         white-space: nowrap;
@@ -510,11 +514,12 @@
         <p style="margin: 14px 0 0">
           Satellites: every active object in CelesTrak’s catalogue, propagated with SGP4
           (satellite.js); bright dots are in sunlight, dim ones in Earth’s shadow. Stars: HYG
-          database via d3-celestial. Sun, Moon and planets: Astronomy Engine. Asteroids (brighter
-          than magnitude 10.5) and comets (brighter than 13): orbits from JPL’s Small-Body Database
-          and Horizons. Meteor showers: radiants and dates from the IMO’s shower calendar
-          (approximate; a radiant drifts a little from night to night). Single meteors can’t be
-          predicted. Compass corrected with the World Magnetic Model.
+          database via d3-celestial, with distances from ESA’s Hipparcos (~ means within 30%). Sun,
+          Moon and planets: Astronomy Engine. Asteroids (brighter than magnitude 10.5) and comets
+          (brighter than 13): orbits from JPL’s Small-Body Database and Horizons. Meteor showers:
+          radiants and dates from the IMO’s shower calendar (approximate; a radiant drifts a little
+          from night to night). Single meteors can’t be predicted. Compass corrected with the World
+          Magnetic Model.
         </p>
         <button data-close>close</button>
       </div>
@@ -860,7 +865,7 @@
 
       // ---------- stars ----------
 
-      let stars = null; // { n, eq: Float32Array(3n), mag, bv, label, hip }
+      let stars = null; // { n, eq: Float32Array(3n), mag, color, label, hip, dist, wiki }
       let lines = null; // [{ abbr, eq: Float32Array }]
       let conNames = []; // [{ abbr, name, eq }]
       const eqVec = (ra, dec) => [
@@ -877,14 +882,22 @@
         const color = [];
         const label = [];
         const hip = [];
-        d.stars.forEach(([ra, dec, m, bv, name, id], i) => {
+        const dist = [];
+        const wiki = [];
+        d.stars.forEach(([ra, dec, m, bv, name, id, ly, rough, title], i) => {
+          wiki.push(title);
           eq.set(eqVec(ra, dec), i * 3);
           mag[i] = m;
           color.push(starColor(bv));
           label.push(name);
           hip.push(id);
+          dist.push(
+            ly
+              ? `${rough ? '~' : ''}${ly.toLocaleString('en-US')} light-years away`
+              : 'distance not well measured'
+          );
         });
-        stars = { n, eq, mag, color, label, hip };
+        stars = { n, eq, mag, color, label, hip, dist, wiki };
         lines = Object.entries(d.lines).flatMap(([abbr, segs]) =>
           segs.map((seg) => {
             const v = new Float32Array((seg.length / 2) * 3);
@@ -1103,7 +1116,12 @@
       let satNote = 'loading satellites…';
       let satError = '';
       const KIND_NAMES = ['satellite', 'Starlink', 'space station', 'debris', 'rocket body'];
-      const KIND_COLORS = ['#8ff0c4', '#86b6ff', '#ffd35c', '#ff8f8f', '#d6a6ff'];
+      // Bright and far apart in hue, to stand out from the stars; edged in
+      // black for when the camera shows a bright sky.
+      const KIND_COLORS = ['#3dffa0', '#00a8ff', '#ffe600', '#ff8a70', '#ff9cf5'];
+      const EDGE = 'rgba(0,0,0,0.8)';
+      // How solid a satellite looks, from full shadow (0) to full sunlight (1).
+      const satAlpha = (lit) => 0.55 + 0.45 * lit;
 
       function startWorker() {
         try {
@@ -1452,25 +1470,27 @@
             const kind = sat.kinds[i];
             const color = KIND_COLORS[kind];
             const t = proj(d[0] - d[3] * 12, d[1] - d[4] * 12, d[2] - d[5] * 12);
-            ctx.globalAlpha = 0.25 + 0.75 * lit;
             if (t) {
               ctx.strokeStyle = color;
-              ctx.globalAlpha *= 0.35;
+              ctx.globalAlpha = 0.5 * satAlpha(lit);
               ctx.lineWidth = 1;
               ctx.beginPath();
               ctx.moveTo(t.x, t.y);
               ctx.lineTo(x, y);
               ctx.stroke();
-              ctx.globalAlpha = 0.25 + 0.75 * lit;
+              ctx.globalAlpha = 1;
             }
+            const s = kind === 2 ? 5 : 3.5;
+            ctx.fillStyle = EDGE;
+            ctx.fillRect(x - s / 2 - 1, y - s / 2 - 1, s + 2, s + 2);
+            ctx.globalAlpha = satAlpha(lit);
             ctx.fillStyle = color;
-            const s = kind === 2 ? 3.5 : 2;
-            ctx.fillRect(x - s / 2 - 0.5, y - s / 2 - 0.5, s + 1, s + 1);
+            ctx.fillRect(x - s / 2, y - s / 2, s, s);
             ctx.globalAlpha = 1;
             const id = sat.ids[i];
             picks.push({ type: 'sat', key: id, x, y, bonus: kind === 2 ? 14 : 8 });
             if (kind === 2) {
-              labels.push({ x, y, r: 5, text: sat.names[i], color, pri: 40 });
+              labels.push({ x, y, r: 6, text: sat.names[i], color, edge: true, pri: 40 });
             } else {
               near.push({ i, x, y, d2: (x - cx) ** 2 + (y - cy) ** 2, color });
             }
@@ -1481,9 +1501,10 @@
             labels.push({
               x: s.x,
               y: s.y,
-              r: 4,
+              r: 5,
               text: sat.names[s.i],
               color: s.color,
+              edge: true,
               pri: 20 - s.d2 / 1e4,
             });
           }
@@ -1665,8 +1686,15 @@
             if (!free(box)) continue;
           }
           boxes.push(box);
-          ctx.fillStyle = 'rgba(0,0,0,0.55)';
-          ctx.fillText(l.text, x + 1, y + 1);
+          if (l.edge) {
+            ctx.strokeStyle = EDGE;
+            ctx.lineWidth = 3;
+            ctx.lineJoin = 'round';
+            ctx.strokeText(l.text, x, y);
+          } else {
+            ctx.fillStyle = 'rgba(0,0,0,0.55)';
+            ctx.fillText(l.text, x + 1, y + 1);
+          }
           ctx.fillStyle = l.color;
           ctx.fillText(l.text, x, y);
         }
@@ -1746,6 +1774,8 @@
 
       // ---------- descriptions ----------
 
+      const wikiLink = (title) =>
+        `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replaceAll(' ', '_'))}`;
       function describe(t) {
         if (!t) return null;
         if (t.type === 'body') {
@@ -1753,11 +1783,14 @@
           if (!b || !b.enu) return null;
           const rows = [];
           if (b.name === 'Moon') {
-            rows.push([`${Math.round(b.phase * 100)}% lit`, `${fmtInt(b.dist * 149597870.7)} km`]);
+            rows.push([
+              `${Math.round(b.phase * 100)}% lit`,
+              `${fmtInt(b.dist * 149597870.7)} km away`,
+            ]);
           } else if (b.name === 'Sun') {
-            rows.push([`${b.dist.toFixed(3)} au`, "don't look at it through anything"]);
+            rows.push([`${b.dist.toFixed(3)} au away`, "don't look at it through anything"]);
           } else {
-            rows.push([`mag ${b.mag.toFixed(1)}`, `${b.dist.toFixed(2)} au`, `in ${b.con}`]);
+            rows.push([`mag ${b.mag.toFixed(1)}`, `${b.dist.toFixed(2)} au away`, `in ${b.con}`]);
           }
           return {
             name: b.name,
@@ -1767,6 +1800,8 @@
             az: b.az,
             alt: b.alt,
             rows,
+            link: wikiLink(b.name === 'Mercury' ? 'Mercury (planet)' : b.name),
+            linkText: 'Wikipedia',
           };
         }
         if (t.type === 'star') {
@@ -1791,7 +1826,12 @@
             enu,
             az: azOf(enu[0], enu[1]),
             alt: Math.asin(enu[2]) * DEG,
-            rows: [[`mag ${stars.mag[i].toFixed(2)}`, con && `in ${con}`, `HIP ${stars.hip[i]}`]],
+            rows: [
+              [`mag ${stars.mag[i].toFixed(2)}`, stars.dist[i]],
+              [con && `in ${con}`, `HIP ${stars.hip[i]}`],
+            ],
+            link: stars.wiki[i] && wikiLink(stars.wiki[i]),
+            linkText: 'Wikipedia',
           };
         }
         if (t.type === 'minor') {
@@ -1897,24 +1937,24 @@
               .map((x) => `<span>${Common.escHtml(x)}</span>`)
               .join('')}</div>`
         );
-        if (info.az !== undefined) {
-          rows.push(
-            `<div class="row sub"><span>az ${Math.round(info.az)}° ${compassPoint(
-              info.az
-            )}</span><span>alt ${Math.round(info.alt)}°</span></div>`
+        // Where it is, and a link to read more, share the last line.
+        const last = [];
+        if (info.az !== undefined)
+          last.push(
+            `az ${Math.round(info.az)}° ${compassPoint(info.az)}`,
+            `alt ${Math.round(info.alt)}°`
           );
-        }
-        const foot = [];
         if (info.link)
-          foot.push(`<a href="${info.link}" target="_blank" rel="noopener">more ↗</a>`);
+          last.push(
+            `<a href="${info.link}" target="_blank" rel="noopener">${info.linkText || 'more'} ↗</a>`
+          );
+        if (last.length)
+          rows.push(`<div class="row sub">${last.map((x) => `<span>${x}</span>`).join('')}</div>`);
         cardEl.innerHTML =
           `<div class="name"><span>${Common.escHtml(info.name)}</span>` +
           `<span class="tag" style="color:${info.color}">${Common.escHtml(info.tag)}</span>` +
           `<button class="close" aria-label="Close">✕</button></div>` +
-          rows.join('') +
-          (foot.length
-            ? `<div class="row sub">${foot.map((f) => `<span>${f}</span>`).join('')}</div>`
-            : '');
+          rows.join('');
         cardEl.classList.remove('hidden');
       }
 
