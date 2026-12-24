@@ -60,10 +60,24 @@ const ClueMatcher = (() => {
   const dot = (x, y) => x.reduce((s, v, i) => s + v * y[i], 0);
   const hasBlank = (n) => n.split(' ').includes('qblank');
 
-  function givesAway(g, ans) {
+  // The part of the guess that gives the answer away, or null. ts are the
+  // past clues, normalized: short of the answer itself, anything they say too
+  // is fine, like “Loompa” for OOMPA.
+  function givesAway(g, ans, ts) {
     const a = ans.toLowerCase();
-    if (g.split(' ').some((w) => w === a || stem(w) === a)) return true;
-    return a.length >= 5 && g.replace(/ /g, '').includes(a);
+    const long = a.length >= 5;
+    const gs = g.split(' ').filter((w) => w !== 'qblank');
+    if (gs.includes(a)) return a;
+    const hits = gs.filter((w) => stem(w) === a || (long && w.includes(a)));
+    // A long answer spelled across whole words, like “ice cream”.
+    for (let i = 0; long && i < gs.length; i++) {
+      let run = gs[i];
+      for (let j = i + 1; j < gs.length && run.length < a.length; j++) {
+        run += gs[j];
+        if (run === a || stem(run) === a) hits.push(gs.slice(i, j + 1).join(' '));
+      }
+    }
+    return hits.find((h) => !ts.some((t) => ` ${t} `.includes(` ${h} `))) ?? null;
   }
 
   // 1 when every past-clue word has a counterpart and the guess adds at
@@ -99,8 +113,8 @@ const ClueMatcher = (() => {
   async function judge(guess, ans, past, getEmbed) {
     const g = norm(guess);
     if (!g || g === 'qblank') return { result: 'no' };
-    if (givesAway(g, ans)) return { result: 'giveaway' };
     const ts = past.map(norm);
+    if (givesAway(g, ans, ts)) return { result: 'giveaway' };
     const k = ts.indexOf(g);
     if (k >= 0) return { result: 'yes', best: past[k], exact: true };
     for (let i = 0; i < ts.length; i++) {

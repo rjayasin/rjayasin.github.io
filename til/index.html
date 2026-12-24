@@ -618,7 +618,12 @@
       }
 
       function route() {
-        const hash = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
+        let hash = location.hash.replace(/^#\/?/, '');
+        try {
+          hash = decodeURIComponent(hash);
+        } catch {
+          // A stray "%" doesn't decode, so the hash is read as typed.
+        }
         if (hash.startsWith('tag:')) {
           showList(hash.slice(4));
         } else {

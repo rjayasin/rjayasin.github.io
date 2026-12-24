@@ -662,8 +662,10 @@
 
         // The checks before the model, in matcher.js's order.
         const a = ans.toLowerCase();
-        const wordHit = g.split(' ').find((w) => w === a || I.stem(w) === a);
-        const squashed = g.replace(/ /g, '');
+        const given = I.givesAway(g, ans, ts);
+        const inside = g
+          .split(' ')
+          .find((w) => I.stem(w) === a || (a.length >= 5 && w.includes(a)));
         const exact = ts.indexOf(g);
         const typo = rows.find((r) => r.allow && r.ed <= r.allow);
         const nearestTypo = rows
@@ -678,14 +680,14 @@
           },
           {
             name: 'Contains the answer',
-            hit: !!g && I.givesAway(g, ans),
+            hit: !!given,
             result: 'giveaway',
-            detail: wordHit
-              ? `the word “${wordHit}” is the answer`
-              : a.length >= 5 && squashed.includes(a)
-                ? `“${a}” is inside “${squashed}”`
+            detail: given
+              ? `“${given}” gives away “${a}”`
+              : inside
+                ? `“${a}” is inside “${inside}”, but a past clue says that too`
                 : a.length >= 5
-                  ? `no word is “${a}” and “${squashed}” doesn't contain it`
+                  ? `no word contains “${a}” and no run of words spells it`
                   : `no word is “${a}” (answers under 5 letters only count as whole words)`,
           },
           {

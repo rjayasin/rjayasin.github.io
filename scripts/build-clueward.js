@@ -25,8 +25,12 @@ if (!src) {
   process.exit(1);
 }
 
+// A few puzzles clue an entry with nothing but an asterisk (STAR as "*"), so
+// that's kept when stripping the ones that mark theme clues leaves nothing.
+const STAR = '*';
+
 function clean(s) {
-  return s
+  const text = s
     .replace(/^\d+\.\s*/, '')
     .replace(/^\*+\s*|\s*\*+$/g, '')
     .replace(/&amp;/g, '&')
@@ -35,6 +39,7 @@ function clean(s) {
     .replace(/<[^>]+>/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+  return text || (s.includes(STAR) ? STAR : '');
 }
 
 const files = [];
@@ -60,7 +65,7 @@ for (const f of files) {
     p.clues[dir].forEach((raw, i) => {
       const ans = p.answers[dir][i];
       const clue = clean(raw);
-      if (!ans || !clue || SELF_REF.test(clue)) return;
+      if (!ans || !clue || clue === STAR || SELF_REF.test(clue)) return;
       if (!bank.has(ans)) bank.set(ans, new Map());
       const forms = bank.get(ans);
       const key = clue.toLowerCase();
@@ -145,8 +150,8 @@ for (const p of eligible) {
       const clue = clean(raw);
       const past = pastClues(ans);
       const e = [+raw.match(/^(\d+)\./)?.[1], clue];
-      if (!SELF_REF.test(clue) && !past.some((c) => c.toLowerCase() === clue.toLowerCase()))
-        e.push(OWN);
+      const matchable = clue !== STAR && !SELF_REF.test(clue);
+      if (matchable && !past.some((c) => c.toLowerCase() === clue.toLowerCase())) e.push(OWN);
       else if (!past.length) {
         e.push(GIVEN);
         given++;
