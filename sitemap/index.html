@@ -105,9 +105,10 @@
         user-select: none;
       }
       /* When the tree is wide enough, site sits to the right of tools instead of
-         at the bottom. 24ch clears the longest tools row, and 370px is where
-         both columns fit at the phone font size. A filter goes back to one
-         column so the results read top to bottom in arrow-key order. */
+         at the bottom. Tools is 20ch wide and site is 12ch, so the gap is 12ch
+         where that fits and shrinks on phones; 370px is where it would get too
+         tight. A filter goes back to one column so the results read top to
+         bottom in arrow-key order. */
       @media (min-width: 370px) {
         #tree-view {
           position: relative;
@@ -115,7 +116,7 @@
         #tree-view:not(.filtering) #site-group {
           position: absolute;
           top: 0;
-          left: 24ch;
+          left: min(32ch, 100% - 12ch);
         }
         #tree-view:not(.filtering) #site-group h2 {
           margin-top: 0;
