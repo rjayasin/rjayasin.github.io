@@ -262,7 +262,7 @@
     <div id="bar" role="toolbar" aria-label="View controls">
       <div id="sliders">
         <label title="Axis thickness ([ and ])">
-          <input type="range" id="thickness" min="0.5" max="8" step="0.5" value="1.5" />
+          <input type="range" id="thickness" min="0.5" max="8" step="0.1" value="1.5" />
           thickness
         </label>
         <label title="Arrowhead size (, and .)">
@@ -747,8 +747,8 @@
           '-': () => zoomBy(0.8),
           _: () => zoomBy(0.8),
           0: resetAll,
-          '[': () => nudge(thicknessEl, -1),
-          ']': () => nudge(thicknessEl, 1),
+          '[': () => nudge(thicknessEl, -5),
+          ']': () => nudge(thicknessEl, 5),
           ',': () => nudge(headsEl, -5),
           '.': () => nudge(headsEl, 5),
           f: e.repeat ? null : toggleFreeze,
