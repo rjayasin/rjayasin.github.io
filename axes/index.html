@@ -52,6 +52,9 @@
       #scene.dragging {
         cursor: grabbing;
       }
+      body.frozen #scene {
+        cursor: default;
+      }
       #floor {
         display: none;
       }
@@ -114,6 +117,7 @@
         z-index: 3;
         display: flex;
         gap: 2px;
+        max-width: calc(100vw - 16px);
         padding: 4px;
         border: 1px solid var(--soft);
         border-radius: 14px;
@@ -198,6 +202,13 @@
         </svg>
         <span>reset</span>
       </button>
+      <button type="button" id="btn-freeze" title="Freeze rotation (f)" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="5" y="11" width="14" height="9.5" rx="2" />
+          <path d="M8 11V7.5a4 4 0 0 1 8 0V11" />
+        </svg>
+        <span>freeze</span>
+      </button>
       <button type="button" id="btn-grid" title="Grid on the xy plane (g)" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 5L22 12L12 19L2 12Z" />
@@ -245,6 +256,8 @@
           <dd>zoom</dd>
           <dt><b>0</b></dt>
           <dd>back to isometric</dd>
+          <dt><b>f</b></dt>
+          <dd>freeze rotation; zoom still works, and reset only resets the zoom</dd>
           <dt><b>g</b></dt>
           <dd>a grid on the xy plane</dd>
           <dt><b>l</b></dt>
@@ -278,6 +291,8 @@
       // down-left, y down-right and z straight up.
       const ISO = { az: 45 * DEG, el: Math.atan(1 / Math.SQRT2) };
       const MAX_EL = 89.5 * DEG;
+      // While frozen, nothing changes the angle; zooming still works.
+      let frozen = false;
       const view = { az: ISO.az, el: ISO.el, zoom: 1 };
       // Grid cells per half-axis.
       const CELLS = 4;
@@ -287,6 +302,7 @@
       const floorLayer = document.getElementById('floor');
       const readout = document.getElementById('readout');
       const bar = document.getElementById('bar');
+      const freezeBtn = document.getElementById('btn-freeze');
       const gridBtn = document.getElementById('btn-grid');
       const labelsBtn = document.getElementById('btn-labels');
 
@@ -409,6 +425,7 @@
         if (!raf) raf = requestAnimationFrame(() => ((raf = 0), render()));
       }
       function turn(dAz, dEl) {
+        if (frozen) return;
         view.az += dAz;
         view.el = Math.max(-MAX_EL, Math.min(MAX_EL, view.el + dEl));
         redraw();
@@ -436,6 +453,10 @@
         stopGlide();
         spin = null;
         const from = { ...view };
+        if (frozen) {
+          if (target.zoom === from.zoom) return;
+          target = { ...target, az: from.az, el: from.el };
+        }
         let dAz = (target.az - from.az) % (2 * Math.PI);
         if (dAz > Math.PI) dAz -= 2 * Math.PI;
         if (dAz < -Math.PI) dAz += 2 * Math.PI;
@@ -518,6 +539,7 @@
         drag.vx = drag.vx * 0.5 + (dx / dt) * 0.5;
         drag.vy = drag.vy * 0.5 + (dy / dt) * 0.5;
         Object.assign(drag, { x: e.clientX, y: e.clientY, t: now });
+        if (frozen) return;
         turn(-dx * SPEED, dy * SPEED);
         readout.hidden = false;
         readout.style.left = e.clientX + 'px';
@@ -539,7 +561,7 @@
         if (!drag || drag.id !== e.pointerId) return;
         scene.classList.remove('dragging');
         const idle = performance.now() - drag.t;
-        if (e.type === 'pointerup' && !reduceMotion && idle < 60) {
+        if (e.type === 'pointerup' && !frozen && !reduceMotion && idle < 60) {
           spin = { vx: drag.vx, vy: drag.vy, t: performance.now() };
           if (Math.hypot(spin.vx, spin.vy) > 0.15) requestAnimationFrame(coast);
           else spin = null;
@@ -580,6 +602,15 @@
         buttonEl: document.getElementById('btn-help'),
         openFirst: false,
       });
+      function toggleFreeze() {
+        frozen = document.body.classList.toggle('frozen');
+        freezeBtn.setAttribute('aria-pressed', frozen);
+        if (frozen) {
+          stopGlide();
+          spin = null;
+          readout.hidden = true;
+        }
+      }
       function toggleGrid() {
         gridBtn.setAttribute('aria-pressed', document.body.classList.toggle('grid'));
       }
@@ -587,6 +618,7 @@
         labelsBtn.setAttribute('aria-pressed', !document.body.classList.toggle('no-labels'));
       }
       document.getElementById('btn-reset').addEventListener('click', resetView);
+      freezeBtn.addEventListener('click', toggleFreeze);
       gridBtn.addEventListener('click', toggleGrid);
       labelsBtn.addEventListener('click', toggleLabels);
       document.getElementById('btn-theme').addEventListener('click', Common.toggleDark);
@@ -605,6 +637,7 @@
           '-': () => zoomBy(0.8),
           _: () => zoomBy(0.8),
           0: resetView,
+          f: e.repeat ? null : toggleFreeze,
           g: e.repeat ? null : toggleGrid,
           l: e.repeat ? null : toggleLabels,
         }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
