@@ -266,12 +266,12 @@
           thickness
         </label>
         <label title="Arrowhead size (, and .)">
-          <input type="range" id="heads" min="0" max="4" step="0.25" value="1" />
+          <input type="range" id="heads" min="0" max="4" step="0.05" value="1" />
           arrowheads
         </label>
       </div>
       <div id="buttons">
-        <button type="button" id="btn-reset" title="Back to isometric (0)">
+        <button type="button" id="btn-reset" title="Reset the view and sizes (0)">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 4.5v5h5" />
             <path d="M4.6 9.5a8 8 0 1 1-.4 4.5" />
@@ -332,7 +332,7 @@
           <dt><b>+</b> / <b>−</b></dt>
           <dd>zoom</dd>
           <dt><b>0</b></dt>
-          <dd>back to isometric</dd>
+          <dd>reset the view, thickness and arrowheads</dd>
           <dt><b>[</b> / <b>]</b></dt>
           <dd>thinner / thicker axes</dd>
           <dt><b>,</b> / <b>.</b></dt>
@@ -571,6 +571,15 @@
         animateTo({ az: ISO.az, el: ISO.el, zoom: 1 });
       }
 
+      // The reset button also puts the sliders back; a double-click, which is
+      // easy to do by accident, leaves them alone.
+      function resetAll() {
+        if (frozen) return;
+        for (const slider of [thicknessEl, headsEl]) slider.value = slider.defaultValue;
+        redraw();
+        resetView();
+      }
+
       // Dragging turns the view; a quick flick keeps it spinning a moment.
       const SPEED = 0.008;
       const down = new Map();
@@ -707,7 +716,7 @@
       function toggleLabels() {
         labelsBtn.setAttribute('aria-pressed', !document.body.classList.toggle('no-labels'));
       }
-      resetBtn.addEventListener('click', resetView);
+      resetBtn.addEventListener('click', resetAll);
       for (const slider of [thicknessEl, headsEl]) {
         slider.addEventListener('input', redraw);
         // Hand the keyboard back to the page after a drag.
@@ -737,11 +746,11 @@
           '=': () => zoomBy(1.25),
           '-': () => zoomBy(0.8),
           _: () => zoomBy(0.8),
-          0: resetView,
+          0: resetAll,
           '[': () => nudge(thicknessEl, -1),
           ']': () => nudge(thicknessEl, 1),
-          ',': () => nudge(headsEl, -1),
-          '.': () => nudge(headsEl, 1),
+          ',': () => nudge(headsEl, -5),
+          '.': () => nudge(headsEl, 5),
           f: e.repeat ? null : toggleFreeze,
           g: e.repeat ? null : toggleGrid,
           l: e.repeat ? null : toggleLabels,
