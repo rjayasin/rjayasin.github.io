@@ -66,12 +66,10 @@
         stroke-width: 1;
       }
       #axes line {
-        stroke: var(--line);
-        stroke-width: 1.5;
-        stroke-linecap: round;
+        stroke: color-mix(in srgb, var(--line) var(--shade), var(--face));
       }
       #axes polygon {
-        fill: var(--line);
+        fill: color-mix(in srgb, var(--line) var(--shade), var(--face));
       }
       #axes text {
         fill: var(--line);
@@ -116,12 +114,75 @@
         transform: translateX(-50%);
         z-index: 3;
         display: flex;
+        flex-direction: column;
         gap: 2px;
         max-width: calc(100vw - 16px);
         padding: 4px;
         border: 1px solid var(--soft);
         border-radius: 14px;
         background: var(--face);
+      }
+      #sliders,
+      #buttons {
+        display: flex;
+        gap: 2px;
+      }
+      /* One row when there's room, two on a phone held upright. */
+      @media (min-width: 640px) {
+        #bar {
+          flex-direction: row;
+        }
+        #sliders label {
+          width: 120px;
+        }
+      }
+      #sliders label {
+        flex: 1 1 120px;
+        min-width: 0;
+        height: 50px;
+        padding: 0 8px;
+        color: var(--quiet);
+        font-family:
+          ui-monospace,
+          SFMono-Regular,
+          SF Mono,
+          Menlo,
+          Consolas,
+          Liberation Mono,
+          monospace;
+        font-size: 11px;
+        line-height: 1;
+        text-align: center;
+      }
+      #sliders input {
+        -webkit-appearance: none;
+        appearance: none;
+        display: block;
+        width: 100%;
+        height: 33px;
+        margin: 0;
+        border-radius: 8px;
+        background: linear-gradient(var(--soft), var(--soft)) center / 100% 2px no-repeat;
+        cursor: pointer;
+        touch-action: none;
+      }
+      #sliders input::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 18px;
+        height: 18px;
+        border: none;
+        border-radius: 50%;
+        background: var(--line);
+      }
+      #sliders input::-moz-range-thumb {
+        width: 18px;
+        height: 18px;
+        border: none;
+        border-radius: 50%;
+        background: var(--line);
+      }
+      #sliders input:focus-visible {
+        outline: 2px solid var(--line);
       }
       #bar button {
         display: flex;
@@ -195,49 +256,61 @@
     </svg>
     <div id="readout" hidden></div>
     <div id="bar" role="toolbar" aria-label="View controls">
-      <button type="button" id="btn-reset" title="Back to isometric (0)">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 4.5v5h5" />
-          <path d="M4.6 9.5a8 8 0 1 1-.4 4.5" />
-        </svg>
-        <span>reset</span>
-      </button>
-      <button type="button" id="btn-freeze" title="Freeze rotation (f)" aria-pressed="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="5" y="11" width="14" height="9.5" rx="2" />
-          <path d="M8 11V7.5a4 4 0 0 1 8 0V11" />
-        </svg>
-        <span>freeze</span>
-      </button>
-      <button type="button" id="btn-grid" title="Grid on the xy plane (g)" aria-pressed="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 5L22 12L12 19L2 12Z" />
-          <path d="M7 8.5L17 15.5M17 8.5L7 15.5" />
-        </svg>
-        <span>grid</span>
-      </button>
-      <button type="button" id="btn-labels" title="Axis labels (l)" aria-pressed="true">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3.5 3.5h8l9 9-8 8-9-9Z" />
-          <path d="M8 8h.01" />
-        </svg>
-        <span>labels</span>
-      </button>
-      <button type="button" id="btn-theme" title="Dark / light (1)">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="8.5" />
-          <path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" />
-        </svg>
-        <span class="hb-dark-label">dark</span>
-      </button>
-      <button type="button" id="btn-help" title="Help (h)" aria-haspopup="dialog">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="8.5" />
-          <path d="M9.6 9.6a2.4 2.4 0 1 1 3.4 2.2c-.7.3-1 .8-1 1.5" />
-          <path d="M12 16.4h.01" />
-        </svg>
-        <span>help</span>
-      </button>
+      <div id="sliders">
+        <label title="Axis thickness ([ and ])">
+          <input type="range" id="thickness" min="0.5" max="8" step="0.5" value="1.5" />
+          thickness
+        </label>
+        <label title="Arrowhead size (, and .)">
+          <input type="range" id="heads" min="0" max="4" step="0.25" value="1" />
+          arrowheads
+        </label>
+      </div>
+      <div id="buttons">
+        <button type="button" id="btn-reset" title="Back to isometric (0)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 4.5v5h5" />
+            <path d="M4.6 9.5a8 8 0 1 1-.4 4.5" />
+          </svg>
+          <span>reset</span>
+        </button>
+        <button type="button" id="btn-freeze" title="Freeze rotation (f)" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="5" y="11" width="14" height="9.5" rx="2" />
+            <path d="M8 11V7.5a4 4 0 0 1 8 0V11" />
+          </svg>
+          <span>freeze</span>
+        </button>
+        <button type="button" id="btn-grid" title="Grid on the xy plane (g)" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5L22 12L12 19L2 12Z" />
+            <path d="M7 8.5L17 15.5M17 8.5L7 15.5" />
+          </svg>
+          <span>grid</span>
+        </button>
+        <button type="button" id="btn-labels" title="Axis labels (l)" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3.5 3.5h8l9 9-8 8-9-9Z" />
+            <path d="M8 8h.01" />
+          </svg>
+          <span>labels</span>
+        </button>
+        <button type="button" id="btn-theme" title="Dark / light (1)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" />
+          </svg>
+          <span class="hb-dark-label">dark</span>
+        </button>
+        <button type="button" id="btn-help" title="Help (h)" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="M9.6 9.6a2.4 2.4 0 1 1 3.4 2.2c-.7.3-1 .8-1 1.5" />
+            <path d="M12 16.4h.01" />
+          </svg>
+          <span>help</span>
+        </button>
+      </div>
     </div>
     <dialog class="help-modal" id="help" aria-labelledby="help-title">
       <div class="help-modal-inner">
@@ -256,6 +329,10 @@
           <dd>zoom</dd>
           <dt><b>0</b></dt>
           <dd>back to isometric</dd>
+          <dt><b>[</b> / <b>]</b></dt>
+          <dd>thinner / thicker axes</dd>
+          <dt><b>,</b> / <b>.</b></dt>
+          <dd>smaller / bigger arrowheads</dd>
           <dt><b>f</b></dt>
           <dd>freeze rotation; zoom still works, and reset only resets the zoom</dd>
           <dt><b>g</b></dt>
@@ -302,6 +379,8 @@
       const floorLayer = document.getElementById('floor');
       const readout = document.getElementById('readout');
       const bar = document.getElementById('bar');
+      const thicknessEl = document.getElementById('thickness');
+      const headsEl = document.getElementById('heads');
       const freezeBtn = document.getElementById('btn-freeze');
       const gridBtn = document.getElementById('btn-grid');
       const labelsBtn = document.getElementById('btn-labels');
@@ -379,7 +458,8 @@
         halves.sort((a, b) => a.depth - b.depth);
 
         axesLayer.replaceChildren();
-        const head = Math.max(7, Math.min(13, L * 0.06));
+        const thick = thicknessEl.valueAsNumber;
+        const head = Math.max(7, Math.min(13, L * 0.06)) * headsEl.valueAsNumber;
         for (const h of halves) {
           const [tx, ty] = proj(h.p);
           const sx = tx - cx;
@@ -387,33 +467,39 @@
           const len = Math.hypot(sx, sy);
           if (len < 0.5) continue; // pointing straight at or away from the eye
           const g = el('g', {}, axesLayer);
-          // Ends pointing away from the eye fade a little, for depth.
-          g.setAttribute('opacity', f(0.7 + 0.3 * ((h.depth + 1) / 2)));
+          // Ends pointing away from the eye fade a little, for depth. It's a
+          // solid shade, as see-through lines would show where they cross.
+          const shade = 0.7 + 0.3 * ((h.depth + 1) / 2);
+          g.style.setProperty('--shade', f(shade * 100) + '%');
           const ux = sx / len;
           const uy = sy / len;
           // Shrink the head as the axis turns end-on, so it never overshoots.
           const hl = Math.min(head, len * 0.6);
           const bx = tx - ux * hl;
           const by = ty - uy * hl;
-          el('line', { x1: f(cx), y1: f(cy), x2: f(bx + ux * 0.5), y2: f(by + uy * 0.5) }, g);
-          const w = hl * 0.45;
-          el(
-            'polygon',
-            {
-              points: [
-                [tx, ty],
-                [bx - uy * w, by + ux * w],
-                [bx + uy * w, by - ux * w],
-              ]
-                .map((q) => q.map(f).join(','))
-                .join(' '),
-            },
-            g
-          );
+          // Run the line a little into the head, so no gap shows between them.
+          const lap = Math.min(0.5, hl);
+          const end = { x2: f(bx + ux * lap), y2: f(by + uy * lap) };
+          el('line', { x1: f(cx), y1: f(cy), ...end, 'stroke-width': thick }, g);
+          if (hl > 0) {
+            // Never narrower than the line, so small heads still end in a point.
+            const w = Math.max(hl * 0.45, thick / 2);
+            const points = [
+              [tx, ty],
+              [bx - uy * w, by + ux * w],
+              [bx + uy * w, by - ux * w],
+            ];
+            el('polygon', { points: points.map((q) => q.map(f).join(',')).join(' ') }, g);
+          }
           const off = 12 + (1 - Math.min(1, len / L)) * 4;
           const lab = el(
             'text',
-            { x: f(tx + ux * off), y: f(ty + uy * off), class: h.s < 0 ? 'neg' : '' },
+            {
+              x: f(tx + ux * off),
+              y: f(ty + uy * off),
+              class: h.s < 0 ? 'neg' : '',
+              opacity: f(shade),
+            },
             g
           );
           lab.textContent = (h.s < 0 ? '−' : '') + h.name;
@@ -618,6 +704,15 @@
         labelsBtn.setAttribute('aria-pressed', !document.body.classList.toggle('no-labels'));
       }
       document.getElementById('btn-reset').addEventListener('click', resetView);
+      for (const slider of [thicknessEl, headsEl]) {
+        slider.addEventListener('input', redraw);
+        // Hand the keyboard back to the page after a drag.
+        slider.addEventListener('pointerup', () => slider.blur());
+      }
+      function nudge(slider, steps) {
+        slider.stepUp(steps);
+        redraw();
+      }
       freezeBtn.addEventListener('click', toggleFreeze);
       gridBtn.addEventListener('click', toggleGrid);
       labelsBtn.addEventListener('click', toggleLabels);
@@ -625,6 +720,8 @@
 
       document.addEventListener('keydown', (e) => {
         if (helpEl.open || e.metaKey || e.ctrlKey || e.altKey) return;
+        // A focused slider moves with the arrow keys itself.
+        if (e.target.type === 'range' && e.key.startsWith('Arrow')) return;
         const STEP = 15 * DEG;
         const at = goal ?? view;
         const act = {
@@ -637,6 +734,10 @@
           '-': () => zoomBy(0.8),
           _: () => zoomBy(0.8),
           0: resetView,
+          '[': () => nudge(thicknessEl, -1),
+          ']': () => nudge(thicknessEl, 1),
+          ',': () => nudge(headsEl, -1),
+          '.': () => nudge(headsEl, 1),
           f: e.repeat ? null : toggleFreeze,
           g: e.repeat ? null : toggleGrid,
           l: e.repeat ? null : toggleLabels,
