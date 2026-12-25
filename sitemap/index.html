@@ -104,6 +104,24 @@
       .view-toggle .sep {
         user-select: none;
       }
+      /* When the tree is wide enough, site sits to the right of tools instead of
+         at the bottom. Tools is 20ch wide and site is 12ch, so the gap is 12ch
+         where that fits and shrinks on phones; 370px is where it would get too
+         tight. A filter goes back to one column so the results read top to
+         bottom in arrow-key order. */
+      @media (min-width: 370px) {
+        #tree-view {
+          position: relative;
+        }
+        #tree-view:not(.filtering) #site-group {
+          position: absolute;
+          top: 0;
+          left: min(32ch, 100% - 12ch);
+        }
+        #tree-view:not(.filtering) #site-group h2 {
+          margin-top: 0;
+        }
+      }
       [hidden] {
         display: none !important;
       }
@@ -264,14 +282,16 @@
         <li><span class="branch">├── </span><a href="/sky/">sky</a></li>
         <li><span class="branch">└── </span><a href="/axes/">axes</a></li>
       </ul>
-      <h2>site</h2>
-      <ul>
-        <li><span class="branch">├── </span><a href="/">/</a></li>
-        <li><span class="branch">├── </span><a href="https://github.com/rjayasin/rjayasin.github.io" target="_blank" rel="noopener">github</a></li>
-        <li><span class="branch">├── </span><a href="/objects/">objects</a></li>
-        <li><span class="branch">├── </span><a href="/projects/">projects</a></li>
-        <li><span class="branch">└── </span><a href="/sitemap/">sitemap</a></li>
-      </ul>
+      <div id="site-group">
+        <h2>site</h2>
+        <ul>
+          <li><span class="branch">├── </span><a href="/">/</a></li>
+          <li><span class="branch">├── </span><a href="https://github.com/rjayasin/rjayasin.github.io" target="_blank" rel="noopener">github</a></li>
+          <li><span class="branch">├── </span><a href="/objects/">objects</a></li>
+          <li><span class="branch">├── </span><a href="/projects/">projects</a></li>
+          <li><span class="branch">└── </span><a href="/sitemap/">sitemap</a></li>
+        </ul>
+      </div>
     </div>
     <ul id="recent-view" hidden></ul>
     <ul id="alpha-view" hidden></ul>
@@ -575,6 +595,7 @@
       function applyFilter() {
         queryOverlay.hidden = !query;
         queryText.textContent = query;
+        treeView.classList.toggle('filtering', !!query);
         document
           .querySelectorAll('#tree-view li, #recent-view li, #alpha-view li')
           .forEach((li) => {
