@@ -84,5 +84,35 @@
     "want": "yes",
     "why": "the only one of 400 held-out past clues that the swap and blank rules turned from yes to close",
     "known": "used to match \"___-Saxon\", which a guess without a blank no longer can"
+  },
+  {
+    "ans": "OOMPA",
+    "guess": "___-Loompa (chocolate factory dwarf)",
+    "want": "yes",
+    "why": "a real past clue, refused because “Loompa” has the answer inside it"
+  },
+  {
+    "ans": "ORALS",
+    "guess": "Trying period for a doctoral student",
+    "want": "yes",
+    "why": "a real past clue, refused because “doctoral student” spells the answer across words"
+  },
+  {
+    "ans": "ANKLE",
+    "guess": "___-length",
+    "want": "yes",
+    "why": "a real past clue, refused because of the letters in the blank's own token"
+  },
+  {
+    "ans": "AGORA",
+    "guess": "Agora",
+    "want": "no",
+    "why": "the answer itself is always a giveaway"
+  },
+  {
+    "ans": "AGORA",
+    "guess": "Agoraphobia trigger",
+    "want": "no",
+    "why": "no past clue uses “agoraphobia”, so it still gives the answer away"
   }
 ]
