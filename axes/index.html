@@ -214,15 +214,19 @@
         background: var(--press);
         color: var(--line);
       }
-      #bar button:active {
+      #bar button:active:enabled {
         background: var(--soft);
       }
       #bar button:focus-visible {
         outline: 2px solid var(--line);
         outline-offset: -2px;
       }
+      #bar button:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
       @media (hover: hover) {
-        #bar button:hover {
+        #bar button:hover:enabled {
           color: var(--line);
         }
       }
@@ -274,7 +278,7 @@
           </svg>
           <span>reset</span>
         </button>
-        <button type="button" id="btn-freeze" title="Freeze rotation (f)" aria-pressed="false">
+        <button type="button" id="btn-freeze" title="Freeze the view (f)" aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <rect x="5" y="11" width="14" height="9.5" rx="2" />
             <path d="M8 11V7.5a4 4 0 0 1 8 0V11" />
@@ -334,7 +338,7 @@
           <dt><b>,</b> / <b>.</b></dt>
           <dd>smaller / bigger arrowheads</dd>
           <dt><b>f</b></dt>
-          <dd>freeze rotation; zoom still works, and reset only resets the zoom</dd>
+          <dd>freeze the view: no turning, zooming or reset</dd>
           <dt><b>g</b></dt>
           <dd>a grid on the xy plane</dd>
           <dt><b>l</b></dt>
@@ -368,7 +372,7 @@
       // down-left, y down-right and z straight up.
       const ISO = { az: 45 * DEG, el: Math.atan(1 / Math.SQRT2) };
       const MAX_EL = 89.5 * DEG;
-      // While frozen, nothing changes the angle; zooming still works.
+      // While frozen, nothing turns or zooms the view.
       let frozen = false;
       const view = { az: ISO.az, el: ISO.el, zoom: 1 };
       // Grid cells per half-axis.
@@ -381,6 +385,7 @@
       const bar = document.getElementById('bar');
       const thicknessEl = document.getElementById('thickness');
       const headsEl = document.getElementById('heads');
+      const resetBtn = document.getElementById('btn-reset');
       const freezeBtn = document.getElementById('btn-freeze');
       const gridBtn = document.getElementById('btn-grid');
       const labelsBtn = document.getElementById('btn-labels');
@@ -517,6 +522,7 @@
         redraw();
       }
       function zoomBy(k) {
+        if (frozen) return;
         view.zoom = Math.max(0.2, Math.min(4, view.zoom * k));
         redraw();
       }
@@ -536,13 +542,10 @@
         goal = null;
       }
       function animateTo(target) {
+        if (frozen) return;
         stopGlide();
         spin = null;
         const from = { ...view };
-        if (frozen) {
-          if (target.zoom === from.zoom) return;
-          target = { ...target, az: from.az, el: from.el };
-        }
         let dAz = (target.az - from.az) % (2 * Math.PI);
         if (dAz > Math.PI) dAz -= 2 * Math.PI;
         if (dAz < -Math.PI) dAz += 2 * Math.PI;
@@ -691,6 +694,7 @@
       function toggleFreeze() {
         frozen = document.body.classList.toggle('frozen');
         freezeBtn.setAttribute('aria-pressed', frozen);
+        resetBtn.disabled = frozen;
         if (frozen) {
           stopGlide();
           spin = null;
@@ -703,7 +707,7 @@
       function toggleLabels() {
         labelsBtn.setAttribute('aria-pressed', !document.body.classList.toggle('no-labels'));
       }
-      document.getElementById('btn-reset').addEventListener('click', resetView);
+      resetBtn.addEventListener('click', resetView);
       for (const slider of [thicknessEl, headsEl]) {
         slider.addEventListener('input', redraw);
         // Hand the keyboard back to the page after a drag.
