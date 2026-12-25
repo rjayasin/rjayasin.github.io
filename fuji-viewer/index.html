@@ -631,11 +631,13 @@
         for (let i = 0; i < 8; i++) sig += String.fromCharCode(bytes[i]);
         if (sig !== 'FUJIFILM') return null;
         const ifdOffset = dv.getUint32(8, true);
+        if (ifdOffset + 2 > dv.byteLength) return null; // damaged
         const count = dv.getUint16(ifdOffset, true);
         if (count > 256) return null;
         const tags = {};
         for (let i = 0; i < count; i++) {
           const e = ifdOffset + 2 + i * 12;
+          if (e + 12 > dv.byteLength) break; // cut short; keep what was read
           const tag = dv.getUint16(e, true);
           const type = dv.getUint16(e + 2, true);
           const num = dv.getUint32(e + 4, true);
@@ -1395,7 +1397,7 @@
             'No EXIF found — this file may have been stripped of metadata, or it is not a camera original.';
         } else if (!std.makerNote || Object.keys(fuji).length === 0) {
           warn =
-            'Standard EXIF only — no Fujifilm recipe data (not a Fujifilm original, or maker notes were stripped).';
+            'Standard EXIF only — no Fujifilm recipe data (not a Fujifilm original, or maker notes were stripped or damaged).';
         }
 
         return { file, data: photoData(s, fuji), url: URL.createObjectURL(file), warn };

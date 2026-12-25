@@ -51,8 +51,10 @@ word is crudely stemmed (`-s`, `-es`, `-ies`, `-ing`, `-ed`).
 In order, the first that applies wins:
 
 1. Empty, or only a blank: `no`.
-2. Contains the answer as a word, a stemmed word, or, for answers of five or
-   more letters, anywhere once spaces are removed: `giveaway`.
+2. Contains the answer as a word: `giveaway`. Also when a word's stem is the
+   answer or, for answers of five or more letters, when a word has the answer
+   inside it or whole words spell it together ("ice cream" for ICECREAM),
+   unless a past clue says the same.
 3. Identical to a past clue once normalized: `yes`, exact.
 4. Within a few typos of a past clue: `yes`. None for past clues under 6
    characters, one under 12, and 12% of the length beyond that.
@@ -202,3 +204,10 @@ passed, 29% came back close, and 3 of 1,600 passed against the wrong answer.
   side of `YES_ONE_WORD`. Texts are now embedded one at a time, which takes
   about 15% longer. Scores in the test cases moved by up to 0.011, and all
   still pass.
+- "\_\_\_-Loompa (chocolate factory dwarf)" was refused for OOMPA as giving
+  the answer away, since any run of letters counted, even across words
+  ("doctoral student" for ORALS) or in the token for a blank ("\_\_\_-length"
+  for ANKLE). 40 real past clues were refused that way. Now only whole words can
+  spell the answer together, and anything short of the answer itself is fine if
+  a past clue says it too. 12 past clues that contain the answer as a word are
+  still refused.

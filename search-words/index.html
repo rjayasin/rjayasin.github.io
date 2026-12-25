@@ -437,18 +437,65 @@
       let ordering = []; // every match, in sort order
       let shown = 0; // how much of it is in the DOM
 
-      function escapeRe(s) {
-        return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      }
+      // Searches run in a worker, one at a time, so a slow pattern can't freeze
+      // the page. One that runs past LIMIT is given up on, and one a newer query
+      // is waiting for only gets GRACE more.
+      const LIMIT = 5000;
+      const GRACE = 200;
+      const search = (() => {
+        let worker = null;
+        let ready = false;
+        let running = null; // { q, done }
+        let waiting = null;
+        let deadline = 0;
+        let timer = 0;
 
-      // A query that doesn't compile is matched literally rather than erroring.
-      function matcher(q) {
-        try {
-          return { re: new RegExp(q, 'i'), literal: false };
-        } catch {
-          return { re: new RegExp(escapeRe(q), 'i'), literal: true };
+        function arm(ms) {
+          deadline = Math.min(deadline, performance.now() + ms);
+          clearTimeout(timer);
+          timer = setTimeout(() => stop('slow'), deadline - performance.now());
         }
-      }
+        function stop(error) {
+          clearTimeout(timer);
+          worker.terminate();
+          worker = null;
+          ready = false;
+          finish({ error });
+        }
+        function finish(result) {
+          clearTimeout(timer);
+          if (!running) return;
+          const { done } = running;
+          running = null;
+          if (!waiting) return done(result);
+          const job = waiting;
+          waiting = null;
+          start(job);
+        }
+        function send() {
+          deadline = Infinity;
+          arm(waiting ? GRACE : LIMIT);
+          worker.postMessage({ q: running.q });
+        }
+        function start(job) {
+          running = job;
+          if (worker) return send();
+          worker = new Worker('/search-words/worker.js');
+          worker.onmessage = ({ data }) => {
+            if (!data.ready) return finish(data);
+            ready = true;
+            send();
+          };
+          worker.onerror = () => stop('failed');
+          worker.postMessage({ words });
+        }
+        // Only the latest query is answered; done isn't called for the others.
+        return (q, done) => {
+          if (!running) return start({ q, done });
+          waiting = { q, done };
+          if (ready) arm(GRACE);
+        };
+      })();
 
       // Matches arrive alphabetical, so a–z ascending needs no sorting; length
       // buckets instead of comparing, keeping each band a–z.
@@ -527,8 +574,10 @@
         r.style.transform = `translateX(${Math.round((innerWidth - left - right) / 2)}px)`;
       }
 
-      function render() {
-        const q = qEl.value.trim();
+      let found = null; // { q, matches, longest, literal } for the last search
+      let searchingTimer = 0;
+
+      function clearResults() {
         hidePop();
         resultsEl.textContent = '';
         resultsEl.scrollTop = 0;
@@ -536,31 +585,51 @@
         ordering = [];
         shown = 0;
         sortsEl.hidden = true;
+      }
+
+      function render() {
+        const q = qEl.value.trim();
+        clearTimeout(searchingTimer);
         document.body.classList.toggle('empty', !q);
         if (!q) showExamples(false);
-        if (!words) {
-          countEl.textContent = 'loading enable1…';
+        if (!words || !q) {
+          clearResults();
+          countEl.textContent = words
+            ? words.length.toLocaleString() + ' words'
+            : 'loading enable1…';
           return;
         }
-        if (!q) {
-          countEl.textContent = words.length.toLocaleString() + ' words';
-          return;
-        }
-        const { re, literal } = matcher(q);
-        const matches = [];
-        let longest = 0;
-        for (const w of words) {
-          if (!re.test(w)) continue;
-          matches.push(w);
-          if (w.length > longest) longest = w.length;
-        }
-        resultsEl.style.setProperty('--longest', longest);
-        ordering = ordered(matches);
+        if (found && found.q === q) return renderFound();
+        // The last results stay up meanwhile, unless this one takes a while.
+        searchingTimer = setTimeout(() => {
+          clearResults();
+          countEl.textContent = 'searching…';
+        }, 150);
+        search(q, ({ hits, literal, error }) => {
+          if (qEl.value.trim() !== q) return;
+          clearTimeout(searchingTimer);
+          if (error) {
+            clearResults();
+            countEl.textContent =
+              error === 'slow' ? 'too slow to search · try a simpler regex' : 'could not search';
+            return;
+          }
+          const matches = Array.from(hits, (i) => words[i]);
+          const longest = matches.reduce((n, w) => Math.max(n, w.length), 0);
+          found = { q, matches, longest, literal };
+          renderFound();
+        });
+      }
+
+      function renderFound() {
+        clearResults();
+        resultsEl.style.setProperty('--longest', found.longest);
+        ordering = ordered(found.matches);
         fill();
         centerCols();
         let msg =
           ordering.length.toLocaleString() + (ordering.length === 1 ? ' match' : ' matches');
-        if (literal) msg += ' · literal (invalid regex)';
+        if (found.literal) msg += ' · literal (invalid regex)';
         countEl.textContent = msg;
         sortsEl.hidden = false;
         paintSort();
