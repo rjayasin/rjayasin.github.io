@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Ruvan / axes</title>
     <link rel="icon" id="favicon" />
     <link rel="stylesheet" href="/common.css" />
@@ -17,6 +17,8 @@
         --face: #ffffff;
         --line: #111111;
         --soft: #d4d4d4;
+        --quiet: #666666;
+        --press: #ececec;
         user-select: none;
         -webkit-user-select: none;
         -webkit-touch-callout: none;
@@ -26,12 +28,16 @@
         --face: #111111;
         --line: #f2f2f2;
         --soft: #383838;
+        --quiet: #a8a8a8;
+        --press: #2c2c2c;
       }
       @media (prefers-color-scheme: dark) {
         body:not(.light) {
           --face: #111111;
           --line: #f2f2f2;
           --soft: #383838;
+          --quiet: #a8a8a8;
+          --press: #2c2c2c;
         }
       }
       #scene {
@@ -61,8 +67,7 @@
         stroke-width: 1.5;
         stroke-linecap: round;
       }
-      #axes polygon,
-      #axes circle {
+      #axes polygon {
         fill: var(--line);
       }
       #axes text {
@@ -101,12 +106,32 @@
         transform: translate(14px, 14px);
         white-space: nowrap;
       }
-      #hint {
+      #bar {
         position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 12px;
-        text-align: center;
+        left: 50%;
+        bottom: calc(env(safe-area-inset-bottom) + 14px);
+        transform: translateX(-50%);
+        z-index: 3;
+        display: flex;
+        gap: 2px;
+        padding: 4px;
+        border: 1px solid var(--soft);
+        border-radius: 14px;
+        background: var(--face);
+      }
+      #bar button {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        width: 56px;
+        height: 50px;
+        padding: 0;
+        border: none;
+        border-radius: 10px;
+        background: none;
+        color: var(--quiet);
         font-family:
           ui-monospace,
           SFMono-Regular,
@@ -115,45 +140,46 @@
           Consolas,
           Liberation Mono,
           monospace;
-        font-size: 12px;
-        color: #888;
-        transition: opacity 0.4s ease;
-        z-index: 3;
-      }
-      #hint-inner {
-        display: inline-block;
-        padding: 6px 10px;
-        border-radius: 6px;
-        background: var(--face);
-      }
-      #hint.hidden {
-        opacity: 0;
-        pointer-events: none;
-      }
-      #hint .hint-btn {
+        font-size: 11px;
+        line-height: 1;
         cursor: pointer;
-        text-decoration: underline;
-        text-decoration-style: dotted;
-        text-underline-offset: 2px;
+        touch-action: manipulation;
       }
-      #hint .hint-btn:hover {
+      #bar button[aria-pressed='true'] {
+        background: var(--press);
         color: var(--line);
       }
-      #hint .sep {
-        margin: 0 6px;
+      #bar button:active {
+        background: var(--soft);
       }
-      #hint-zone {
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        height: 60px;
-        z-index: 2;
+      #bar button:focus-visible {
+        outline: 2px solid var(--line);
+        outline-offset: -2px;
       }
-      @media (prefers-reduced-motion: reduce) {
-        #hint {
-          transition: none;
+      @media (hover: hover) {
+        #bar button:hover {
+          color: var(--line);
         }
+      }
+      #bar svg {
+        display: block;
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      /* Column layout: Common.initHintUpdated then adds no separator. */
+      #updated {
+        display: flex;
+        flex-direction: column;
+        margin-top: 14px;
+        color: #888;
+      }
+      #updated a {
+        color: inherit;
       }
     </style>
     <script src="/common.js"></script>
@@ -164,18 +190,44 @@
       <g id="axes"></g>
     </svg>
     <div id="readout" hidden></div>
-    <div id="hint">
-      <span id="hint-inner"
-        ><span class="hint-btn" id="hb-help"><b>h</b>elp</span><span class="sep">·</span
-        ><span class="hint-btn" id="hb-reset"><b>0</b> reset</span><span class="sep">·</span
-        ><span class="hint-btn" id="hb-grid"><b>g</b>rid <span id="hb-grid-label">off</span></span
-        ><span class="sep">·</span
-        ><span class="hint-btn" id="hb-labels"
-          ><b>l</b>abels <span id="hb-labels-label">on</span></span
-        ></span
-      >
+    <div id="bar" role="toolbar" aria-label="View controls">
+      <button type="button" id="btn-reset" title="Back to isometric (0)">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 4.5v5h5" />
+          <path d="M4.6 9.5a8 8 0 1 1-.4 4.5" />
+        </svg>
+        <span>reset</span>
+      </button>
+      <button type="button" id="btn-grid" title="Grid on the xy plane (g)" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 5L22 12L12 19L2 12Z" />
+          <path d="M7 8.5L17 15.5M17 8.5L7 15.5" />
+        </svg>
+        <span>grid</span>
+      </button>
+      <button type="button" id="btn-labels" title="Axis labels (l)" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3.5 3.5h8l9 9-8 8-9-9Z" />
+          <path d="M8 8h.01" />
+        </svg>
+        <span>labels</span>
+      </button>
+      <button type="button" id="btn-theme" title="Dark / light (1)">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" />
+        </svg>
+        <span class="hb-dark-label">dark</span>
+      </button>
+      <button type="button" id="btn-help" title="Help (h)" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M9.6 9.6a2.4 2.4 0 1 1 3.4 2.2c-.7.3-1 .8-1 1.5" />
+          <path d="M12 16.4h.01" />
+        </svg>
+        <span>help</span>
+      </button>
     </div>
-    <div id="hint-zone"></div>
     <dialog class="help-modal" id="help" aria-labelledby="help-title">
       <div class="help-modal-inner">
         <h2 id="help-title">axes</h2>
@@ -204,6 +256,7 @@
           <dt><b>h</b></dt>
           <dd>show this again</dd>
         </dl>
+        <div id="updated"></div>
         <button type="button" data-close>got it</button>
       </div>
     </dialog>
@@ -233,8 +286,9 @@
       const axesLayer = document.getElementById('axes');
       const floorLayer = document.getElementById('floor');
       const readout = document.getElementById('readout');
-      const gridLabel = document.getElementById('hb-grid-label');
-      const labelsLabel = document.getElementById('hb-labels-label');
+      const bar = document.getElementById('bar');
+      const gridBtn = document.getElementById('btn-grid');
+      const labelsBtn = document.getElementById('btn-labels');
 
       function el(name, attrs, parent) {
         const node = document.createElementNS(SVG_NS, name);
@@ -245,8 +299,10 @@
       const f = (n) => n.toFixed(2);
       const W = () => scene.clientWidth || window.innerWidth;
       const H = () => scene.clientHeight || window.innerHeight;
+      // The height left above the control bar; the axes are centered in it.
+      const freeH = () => bar.offsetTop;
       // Half an axis, in pixels.
-      const halfLen = () => Math.min(W(), H()) * 0.32 * view.zoom;
+      const halfLen = () => Math.min(W(), freeH()) * 0.32 * view.zoom;
 
       // The camera's screen-right and screen-up vectors and its direction
       // towards the eye, in world coordinates.
@@ -272,7 +328,7 @@
       function render() {
         const { r, u, d } = basis();
         const cx = W() / 2;
-        const cy = H() / 2;
+        const cy = freeH() / 2;
         const L = halfLen();
         // World point (in half-axis units) to screen pixels.
         const proj = (p) => [cx + dot(p, r) * L, cy - dot(p, u) * L];
@@ -346,7 +402,6 @@
           );
           lab.textContent = (h.s < 0 ? '−' : '') + h.name;
         }
-        el('circle', { cx: f(cx), cy: f(cy), r: 2.5 }, axesLayer);
       }
 
       let raf = 0;
@@ -518,28 +573,23 @@
         { passive: false }
       );
 
-      Common.initHintBar({
-        hintEl: document.getElementById('hint'),
-        hintZoneEl: document.getElementById('hint-zone'),
-        hideDelay: 3000,
-      });
+      Common.initHintUpdated({ hintEl: document.getElementById('updated') });
       const helpEl = document.getElementById('help');
       Common.initHelpModal({
         dialogEl: helpEl,
-        buttonEl: document.getElementById('hb-help'),
+        buttonEl: document.getElementById('btn-help'),
         openFirst: false,
       });
       function toggleGrid() {
-        const on = document.body.classList.toggle('grid');
-        gridLabel.textContent = on ? 'on' : 'off';
+        gridBtn.setAttribute('aria-pressed', document.body.classList.toggle('grid'));
       }
       function toggleLabels() {
-        const off = document.body.classList.toggle('no-labels');
-        labelsLabel.textContent = off ? 'off' : 'on';
+        labelsBtn.setAttribute('aria-pressed', !document.body.classList.toggle('no-labels'));
       }
-      document.getElementById('hb-reset').addEventListener('click', resetView);
-      document.getElementById('hb-grid').addEventListener('click', toggleGrid);
-      document.getElementById('hb-labels').addEventListener('click', toggleLabels);
+      document.getElementById('btn-reset').addEventListener('click', resetView);
+      gridBtn.addEventListener('click', toggleGrid);
+      labelsBtn.addEventListener('click', toggleLabels);
+      document.getElementById('btn-theme').addEventListener('click', Common.toggleDark);
 
       document.addEventListener('keydown', (e) => {
         if (helpEl.open || e.metaKey || e.ctrlKey || e.altKey) return;
