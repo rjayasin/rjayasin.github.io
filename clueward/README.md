@@ -4,7 +4,7 @@ A reverse crossword, at
 [rjayasin.github.io/clueward](https://rjayasin.github.io/clueward/): the grid is
 filled in and you write a clue for each answer. A clue counts if it matches a
 clue the NYT crossword has run for that answer. This file is about how that
-match is decided, and how the minis are built.
+match is decided, and how the minis and midis are built.
 
 ## Files
 
@@ -25,6 +25,8 @@ match is decided, and how the minis are built.
   `scripts/build-clueward.js`.
 - `data/minis/*.json`: the 1,000 minis, written by
   `scripts/build-clueward-minis.js`. See [Minis](#minis).
+- `data/midis/*.json`: the 500 midis, written by the same script. See
+  [Midis](#midis).
 
 ## How a guess is judged
 
@@ -139,7 +141,30 @@ settings and three seeds each, and taking the one whose minis averaged closest
 to full puzzles (11.6% against 11.5%). Name share is a proxy: it also counts
 places, so it is only used to steer the fill, not to measure it.
 
-A rebuild changes every mini, so bump `DATA` in `index.html` with it.
+A rebuild with new settings or past clues changes every mini, so bump `DATA` in
+`index.html` with it.
+
+## Midis
+
+Midis sit between the minis and full puzzles: 9×9 grids of 30 to 32 entries,
+three to eight letters long. They are filled and clued like the minis, except:
+
+- Answers of seven or eight letters need only 8 past clues, since long answers run less
+  often.
+- A grid takes at most 7 answers with a name share of 0.5 or more. Over the
+  whole set the average name share is 0.23, the same as the minis.
+- A three-letter answer can appear in up to 20 midis and a longer one in up to
+  8, against 6 for the minis, since a midi takes about 14 three-letter answers.
+- A grid never has both a word and its plural.
+- A fill is abandoned after 300 steps rather than 4,000. Most fills that work
+  are quick, so starting over beats backtracking.
+
+The midis take about 12 minutes to build and the minis about a minute and a half.
+To build one set without touching the other, name it:
+
+```sh
+node scripts/build-clueward-minis.js path/to/vocab.txt midis
+```
 
 ## Testing
 

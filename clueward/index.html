@@ -219,7 +219,7 @@
       #finished[hidden] {
         display: none;
       }
-      /* Mini / full switch, drawn like the theme switch below. */
+      /* Mini / midi / full switch, drawn like the theme switch below. */
       #mode {
         position: relative;
         display: flex;
@@ -228,26 +228,34 @@
         padding: 0 2px;
         border: 1px solid var(--line);
         border-radius: 14px;
-        text-decoration: none;
       }
       #mode::before {
         content: '';
         position: absolute;
         top: 2px;
         left: 2px;
-        width: 44px;
+        width: 38px;
         height: 22px;
         border-radius: 11px;
         background: var(--gold);
         transition: transform 0.2s ease;
       }
-      body:not(.mini) #mode::before {
-        transform: translateX(44px);
+      body.midi #mode::before {
+        transform: translateX(38px);
+      }
+      body.full #mode::before {
+        transform: translateX(76px);
+      }
+      #mode button {
+        position: relative;
+        width: 38px;
+        height: 100%;
+        padding: 0;
+        text-align: center;
+        text-decoration: none;
       }
       #mode span {
-        position: relative;
-        width: 44px;
-        text-align: center;
+        display: block;
         text-box: trim-both cap alphabetic;
         font-weight: 600;
         color: var(--muted);
@@ -257,11 +265,11 @@
          labels about 1 px above center. */
       @supports not (text-box: trim-both cap alphabetic) {
         #mode span {
+          position: relative;
           top: 1px;
         }
       }
-      body.mini #mode span:first-child,
-      body:not(.mini) #mode span:last-child {
+      #mode [aria-pressed='true'] span {
         color: #000;
       }
       #controls {
@@ -276,6 +284,11 @@
         display: flex;
         align-items: center;
         gap: 10px;
+      }
+      @media (max-width: 340px) {
+        #controls .group {
+          gap: 6px;
+        }
       }
       #nav {
         display: flex;
@@ -360,6 +373,9 @@
       }
       body.mini #grid-wrap {
         max-width: 420px;
+      }
+      body.midi #grid-wrap {
+        max-width: 600px;
       }
       #scorebar #finished {
         color: var(--ok);
@@ -1070,9 +1086,17 @@
           </h1>
           <div id="controls">
             <div class="group">
-              <button id="mode" type="button" role="switch" aria-checked="false" aria-label="mini">
-                <span aria-hidden="true">mini</span><span aria-hidden="true">full</span>
-              </button>
+              <div id="mode" role="group" aria-label="puzzle size">
+                <button type="button" data-kind="mini" aria-pressed="true">
+                  <span>mini</span>
+                </button>
+                <button type="button" data-kind="midi" aria-pressed="false">
+                  <span>midi</span>
+                </button>
+                <button type="button" data-kind="full" aria-pressed="false">
+                  <span>full</span>
+                </button>
+              </div>
               <div id="nav">
                 <button
                   id="today"
@@ -1265,10 +1289,11 @@
       Common.initHintUpdated({ hintEl: document.getElementById('hint') });
 
       // PUZZLES and SHARDS match what scripts/build-clueward.js wrote,
-      // and MINIS what scripts/build-clueward-minis.js wrote; DATA
+      // and MINIS and MIDIS what scripts/build-clueward-minis.js wrote; DATA
       // versions saved progress so a rebuild doesn't resume the wrong grid.
       const PUZZLES = 11349;
       const MINIS = 1000;
+      const MIDIS = 500;
       const SHARDS = 256;
       const DATA = 3;
       // The game's old name, kept so saved progress survives the rename.
@@ -1279,6 +1304,34 @@
       const TRIES = 4;
       const LEADERS = 10;
       const LAUNCH = Date.UTC(2026, 9, 16);
+      // Each puzzle size: its folder in data/, how many there are, its keys in
+      // the saved stats, and its name when shared.
+      const KINDS = {
+        mini: {
+          dir: 'minis',
+          count: MINIS,
+          seen: 'miniSeen',
+          cur: 'miniCur',
+          daily: 'miniDaily',
+          name: 'Clueward Mini',
+        },
+        midi: {
+          dir: 'midis',
+          count: MIDIS,
+          seen: 'midiSeen',
+          cur: 'midiCur',
+          daily: 'midiDaily',
+          name: 'Clueward Midi',
+        },
+        full: {
+          dir: 'puzzles',
+          count: PUZZLES,
+          seen: 'seen',
+          cur: 'cur',
+          daily: 'daily',
+          name: 'Clueward',
+        },
+      };
       const $ = (id) => document.getElementById(id);
       const gridEl = $('grid');
       const guessEl = $('guess');
@@ -1289,7 +1342,7 @@
       // --- persistence ------------------------------------------------------
       // daily is today's puzzle and cur the random one in progress, so a
       // reload picks up where it left off; miniDaily and miniCur are the same
-      // for minis.
+      // for minis, and midiDaily and midiCur for midis.
 
       const stats = (() => {
         const blank = {
@@ -1300,9 +1353,17 @@
           daily: null,
           miniCur: null,
           miniDaily: null,
+          midiSeen: [],
+          midiCur: null,
+          midiDaily: null,
         };
         try {
-          return { ...blank, ...JSON.parse(localStorage.getItem(STORE)) };
+          const saved = { ...blank, ...JSON.parse(localStorage.getItem(STORE)) };
+          // Before midis, a puzzle was saved as mini or not.
+          const { scores, cur, daily, miniCur, miniDaily } = saved;
+          for (const e of [...scores, cur, daily, miniCur, miniDaily])
+            if (e) e.kind ||= e.mini ? 'mini' : 'full';
+          return saved;
         } catch {
           return blank;
         }
@@ -1310,6 +1371,7 @@
       function saveStats() {
         stats.seen = stats.seen.slice(-2000);
         stats.miniSeen = stats.miniSeen.slice(-1000);
+        stats.midiSeen = stats.midiSeen.slice(-MIDIS);
         try {
           localStorage.setItem(STORE, JSON.stringify(stats));
         } catch {}
@@ -1329,8 +1391,8 @@
       const worthOf = (st) => Math.max(MISS, WORTH - MISS * st.misses);
       const playable = () => state.filter((st) => !st.given);
       const score = () => state.reduce((s, st) => s + (st.paid || 0), 0);
-      // A mini's clues are its answers' most common past clues.
-      const clueLabel = () => (game.mini ? 'the most common clue' : "the puzzle's clue");
+      // A mini's or midi's clues are its answers' most common past clues.
+      const clueLabel = () => (game.kind === 'full' ? "the puzzle's clue" : 'the most common clue');
       const label = (w) => `${w.n} ${w.dir === 'a' ? 'across' : 'down'}`;
 
       $('info').innerHTML = `
@@ -1368,11 +1430,15 @@
         const entry = { t: cur.t, score: score(), solved: playable().filter((s) => s.won).length };
         entry.total = playable().length;
         entry.day = cur.day;
-        entry.mini = cur.mini;
+        entry.kind = cur.kind;
         stats.scores = stats.scores.filter((e) => e.t !== cur.t);
         if (entry.score > 0) stats.scores.push(entry);
         stats.scores.sort((a, b) => b.score - a.score || a.t - b.t);
-        stats.scores = stats.scores.slice(0, LEADERS);
+        // The top scores of each size, so big puzzles don't push out small ones.
+        const kept = {};
+        stats.scores = stats.scores.filter(
+          (e) => (kept[e.kind] = (kept[e.kind] || 0) + 1) <= LEADERS
+        );
         saveStats();
         renderLeaders();
       }
@@ -1382,8 +1448,9 @@
         const list = $('leaders-list');
         list.textContent = '';
         const t = game?.t;
-        const scores = stats.scores.filter((e) => !!e.mini === !!game?.mini);
-        $('leaders-head').textContent = game?.mini ? 'your mini high scores' : 'your high scores';
+        const scores = stats.scores.filter((e) => e.kind === game?.kind);
+        $('leaders-head').textContent =
+          !game || game.kind === 'full' ? 'your high scores' : `your ${game.kind} high scores`;
         const live = scores.find((e) => e.t === t) || {
           t,
           score: score(),
@@ -1426,17 +1493,17 @@
 
       // --- loading ------------------------------------------------------------
 
-      async function fetchPuzzle(id, mini) {
-        const r = await fetch(`data/${mini ? 'minis' : 'puzzles'}/${id}.json`);
+      async function fetchPuzzle(id, kind) {
+        const r = await fetch(`data/${KINDS[kind].dir}/${id}.json`);
         if (!r.ok) throw new Error(`puzzle ${id}: ${r.status}`);
         return r.json();
       }
 
-      function pickId(mini) {
-        const seen = new Set(mini ? stats.miniSeen : stats.seen);
+      function pickId(kind) {
+        const seen = new Set(stats[KINDS[kind].seen]);
         let id;
         for (let tries = 0; tries < 50; tries++) {
-          id = Math.floor(Math.random() * (mini ? MINIS : PUZZLES));
+          id = Math.floor(Math.random() * KINDS[kind].count);
           if (!seen.has(id)) break;
         }
         return id;
@@ -1560,7 +1627,7 @@
         loading = true;
         $('next').disabled = true;
         try {
-          puzzle = layout(await fetchPuzzle(rec.id, rec.mini));
+          puzzle = layout(await fetchPuzzle(rec.id, rec.kind));
           if (!rec.state) {
             rec.state = puzzle.words.map((w) => ({
               done: w.given,
@@ -1569,7 +1636,7 @@
               misses: 0,
               guesses: [],
             }));
-            (rec.mini ? stats.miniSeen : stats.seen).push(rec.id);
+            stats[KINDS[rec.kind].seen].push(rec.id);
           }
           game = rec;
           state = rec.state;
@@ -1588,30 +1655,31 @@
       }
 
       // The page plays today's mini (also at ?mini), mini n at ?mini=n,
-      // today's full puzzle at ?full, or puzzle n at ?p=n, resuming any of
-      // them if it's the one saved. Minis are already shuffled, so daily mini #n plays mini n - 1.
+      // today's midi at ?midi, midi n at ?midi=n, today's full puzzle at ?full,
+      // or puzzle n at ?p=n, resuming any of them if it's the one saved. Minis
+      // and midis are already shuffled, so daily mini #n plays mini n - 1.
       async function start() {
         const q = new URLSearchParams(location.search);
-        const mini = !q.has('full') && !q.has('p');
-        const p = mini ? q.get('mini') : q.get('p');
+        const kind = q.has('full') || q.has('p') ? 'full' : q.has('midi') ? 'midi' : 'mini';
+        const p = q.get(kind === 'full' ? 'p' : kind);
         const id = p ? Number(p) : NaN;
-        const [curKey, dailyKey] = mini ? ['miniCur', 'miniDaily'] : ['cur', 'daily'];
+        const { count, cur: curKey, daily: dailyKey } = KINDS[kind];
         const saved = (rec, match) => rec?.v === DATA && rec.state && match(rec);
-        document.body.classList.toggle('mini', mini);
-        $('mode').setAttribute('aria-checked', mini);
+        for (const k of Object.keys(KINDS)) document.body.classList.toggle(k, k === kind);
+        for (const b of $('mode').children) b.setAttribute('aria-pressed', b.dataset.kind === kind);
         try {
           let rec;
-          if (Number.isInteger(id) && id >= 0 && id < (mini ? MINIS : PUZZLES)) {
+          if (Number.isInteger(id) && id >= 0 && id < count) {
             rec = saved(stats[curKey], (r) => r.id === id)
               ? stats[curKey]
-              : { v: DATA, id, t: Date.now(), mini };
+              : { v: DATA, id, t: Date.now(), kind };
             stats[curKey] = rec;
           } else {
             const day = today();
-            const id = mini ? (((day - 1) % MINIS) + MINIS) % MINIS : await dailyId(day);
+            const id = kind === 'full' ? await dailyId(day) : (((day - 1) % count) + count) % count;
             rec = saved(stats[dailyKey], (r) => r.day === day && r.id === id)
               ? stats[dailyKey]
-              : { v: DATA, id, t: Date.now(), day, mini };
+              : { v: DATA, id, t: Date.now(), day, kind };
             stats[dailyKey] = rec;
           }
           await openPuzzle(rec);
@@ -1627,8 +1695,8 @@
       function render() {
         const p = puzzle;
         const meta = [];
-        if (game.day) meta.push(`daily ${game.mini ? 'mini ' : ''}#${game.day}`);
-        if (!game.mini)
+        if (game.day) meta.push(`daily ${game.kind === 'full' ? '' : game.kind + ' '}#${game.day}`);
+        if (game.kind === 'full')
           meta.push(
             new Date(p.date + 'T12:00').toLocaleDateString(undefined, {
               weekday: 'short',
@@ -1924,20 +1992,17 @@
         const sts = playable();
         const won = sts.filter((s) => s.won).length;
         const stars = sts.filter((s) => s.exact).length;
-        const q = game.mini
-          ? game.day
-            ? ''
-            : `?mini=${game.id}`
-          : game.day
-            ? '?full'
-            : `?p=${game.id}`;
-        const name = game.mini ? 'Clueward Mini' : 'Clueward';
+        const full = game.kind === 'full';
+        const q = game.day
+          ? { mini: '', midi: '?midi', full: '?full' }[game.kind]
+          : `?${full ? 'p' : game.kind}=${game.id}`;
+        const { name } = KINDS[game.kind];
         return [
           game.day
             ? `${name} #${game.day}`
-            : game.mini
-              ? `${name} ${game.id + 1}`
-              : `${name} · NYT ${puzzle.date}`,
+            : full
+              ? `${name} · NYT ${puzzle.date}`
+              : `${name} ${game.id + 1}`,
           `${score()} points · ${won}/${sts.length} clued` + (stars ? ` · ${stars}★` : ''),
           location.origin + location.pathname + q,
         ].join('\n');
@@ -2054,23 +2119,26 @@
         settle(sel, false);
         showWord();
       });
+      const shownKind = () => Object.keys(KINDS).find((k) => document.body.classList.contains(k));
+      function openDaily(kind) {
+        history.pushState(null, '', location.pathname + (kind === 'mini' ? '' : `?${kind}`));
+        start();
+      }
       $('next').addEventListener('click', () => {
         if (loading) return;
-        const mini = !!game?.mini;
-        stats[mini ? 'miniCur' : 'cur'] = null;
-        history.pushState(null, '', mini ? `?mini=${pickId(true)}` : `?p=${pickId()}`);
+        const kind = shownKind();
+        stats[KINDS[kind].cur] = null;
+        history.pushState(null, '', `?${kind === 'full' ? 'p' : kind}=${pickId(kind)}`);
         start();
       });
       $('today').addEventListener('click', () => {
         if (loading) return;
-        history.pushState(null, '', location.pathname + (game?.mini ? '' : '?full'));
-        start();
+        openDaily(shownKind());
       });
-      $('mode').addEventListener('click', () => {
-        if (loading) return;
-        const mini = document.body.classList.contains('mini');
-        history.pushState(null, '', location.pathname + (mini ? '?full' : ''));
-        start();
+      $('mode').addEventListener('click', (e) => {
+        const kind = e.target.closest('button')?.dataset.kind;
+        if (loading || !kind || kind === shownKind()) return;
+        openDaily(kind);
       });
       // The arrows step to the previous / next unclued entry, or the adjacent
       // one once every entry is done.
