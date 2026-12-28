@@ -370,6 +370,18 @@
       #status .warn {
         color: #e0b062;
       }
+      /* The iPhone's location arrow, in its dark-mode blue. */
+      #status .here {
+        display: inline-block;
+        width: 11px;
+        height: 11px;
+        margin-left: 6px;
+        vertical-align: -1px;
+        fill: #0a84ff;
+        stroke: #0a84ff;
+        stroke-width: 2;
+        stroke-linejoin: round;
+      }
       #controls .actions {
         display: flex;
         justify-content: space-between;
@@ -726,6 +738,7 @@
 
       // Until the phone says where it is: the last place it did, or Los Angeles.
       let observer = store.get('loc', null);
+      // The note is empty once the phone gives a fix: an arrow shows that instead.
       let locNote = observer ? 'last known location' : 'default: Los Angeles';
       if (!observer) observer = { lat: 34.05, lon: -118.24, hKm: 0.1 };
       let locProblem = ''; // why there's no fix from the phone, if there isn't
@@ -1966,6 +1979,9 @@
         }
       }
 
+      const HERE_ARROW =
+        '<svg class="here" viewBox="0 0 24 24" role="img" aria-label="Your location">' +
+        '<path d="M21.5 2.5L2.5 10.8L11.6 12.4L13.2 21.5Z" /></svg>';
       function updateStatus() {
         const parts = [];
         const up = frame ? frame.up : 0;
@@ -1974,27 +1990,24 @@
         parts.push(line1);
         const loc = `${Math.abs(observer.lat).toFixed(2)}°${observer.lat >= 0 ? 'N' : 'S'} ${Math.abs(
           observer.lon
-        ).toFixed(2)}°${observer.lon >= 0 ? 'E' : 'W'} · ${locNote}`;
+        ).toFixed(2)}°${observer.lon >= 0 ? 'E' : 'W'}${locNote ? ` · ${locNote}` : HERE_ARROW}`;
         parts.push(loc);
         if (locProblem) {
           const fix = locProblem === LOC_BLOCKED && IS_IOS ? `. ${IOS_LOCATION_FIX}` : '';
           const why = locError ? ` (${Common.escHtml(locError)})` : '';
           parts.push(`<span class="warn">${locProblem}${why}${fix}</span>`);
         }
-        let mode;
+        const mode = [];
         if (motionActive()) {
-          if (sensor.absolute) mode = 'following the phone';
-          else if (sensor.heading === null)
-            mode = '<span class="warn">no compass: drag sideways to line up the sky</span>';
-          else if (!sensor.calibrated)
-            mode = '<span class="warn">tilt the phone down a moment to set the compass</span>';
-          else mode = 'following the phone';
+          if (!sensor.absolute && sensor.heading === null)
+            mode.push('<span class="warn">no compass: drag sideways to line up the sky</span>');
+          else if (!sensor.absolute && !sensor.calibrated)
+            mode.push('<span class="warn">tilt the phone down a moment to set the compass</span>');
           if (Math.abs(nudge) >= 0.5)
-            mode += ` · turned ${nudge > 0 ? '+' : ''}${nudge.toFixed(0)}°`;
-        } else mode = 'drag to look around';
-        const sun = BODIES[0];
-        if (sun.alt > -6) mode += ' · daylight';
-        parts.push(mode);
+            mode.push(`turned ${nudge > 0 ? '+' : ''}${nudge.toFixed(0)}°`);
+        } else mode.push('drag to look around');
+        if (BODIES[0].alt > -6) mode.push('daylight'); // the Sun
+        if (mode.length) parts.push(mode.join(' · '));
         if (controlsDlg.open) statusEl.innerHTML = parts.map((p) => `<div>${p}</div>`).join('');
         // The status lives in the settings; anything that needs doing pops up once.
         if (satError) warnOnce('sat', satError);
@@ -2232,7 +2245,8 @@
           manual.az = azOf(-R[2], -R[5]);
           manual.alt = Math.asin(Math.max(-1, Math.min(1, -R[8]))) * DEG;
         }
-        toast(useMotion ? 'following the phone' : 'looking around by hand');
+        if (useMotion) toastEl.classList.add('hidden');
+        else toast('looking around by hand');
         updateHint();
         updateStatus();
       }
@@ -2381,7 +2395,7 @@
             const o = { lat: c.latitude, lon: c.longitude, hKm: (c.altitude || 0) / 1000 };
             store.set('loc', o);
             locProblem = locError = '';
-            setObserver(o, 'your location');
+            setObserver(o, '');
             updateStatus();
           },
           (err) => {
