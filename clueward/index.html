@@ -1074,6 +1074,88 @@
           grid-template-columns: 1fr;
         }
       }
+      /* While an on-screen keyboard is up, the board and the clue box fill the
+         strip of screen above it, and the rest of the page is hidden. The
+         script sets --kb-top and --kb-height to that strip. */
+      body.keyboard #layout {
+        position: absolute;
+        top: var(--kb-top);
+        left: 0;
+        width: 100%;
+        height: var(--kb-height);
+        padding: 8px 16px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        overflow: hidden;
+      }
+      body.keyboard :is(#side, #main) {
+        display: contents;
+      }
+      body.keyboard
+        :is(#brand, #scorebar, #guesses, #known, #leaders, #hint, #clues, #matcher:not(.loading)),
+      body.keyboard > #legal {
+        display: none;
+      }
+      body.keyboard #grid-wrap {
+        order: 1;
+        flex: 1 1 0;
+        width: auto;
+        max-width: none;
+        min-width: 0;
+        min-height: 0;
+        container-type: size;
+      }
+      body.keyboard #grid {
+        width: min(100cqw, 100cqh);
+        margin: 0 auto;
+      }
+      body.keyboard #word {
+        order: 2;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto minmax(17px, auto);
+        gap: 6px 12px;
+      }
+      body.keyboard #bar {
+        grid-column: 1 / -1;
+        gap: 4px 8px;
+      }
+      body.keyboard #which {
+        text-align: center;
+      }
+      body.keyboard #answer {
+        font-size: 20px;
+        line-height: 1.2;
+      }
+      body.keyboard #guess-form {
+        margin-top: 2px;
+        padding: 3px;
+      }
+      body.keyboard #guess {
+        padding-block: 5px;
+      }
+      body.keyboard #status {
+        grid-area: 2 / 1;
+        font-size: 11px;
+      }
+      body.keyboard #under {
+        grid-area: 2 / 2;
+        margin: 0;
+      }
+      /* Landscape phones and tablets: the clue box goes beside the board. */
+      body.keyboard.beside #layout {
+        flex-direction: row;
+        gap: 24px;
+      }
+      body.keyboard.beside #grid-wrap {
+        flex: 0 0 min(50%, var(--kb-height) - 16px);
+      }
+      body.keyboard.beside #word {
+        flex: 1;
+        max-width: 480px;
+        align-content: start;
+      }
       @media (prefers-reduced-motion: reduce) {
         .sq.in,
         #grid.cheer .sq:not(.block),
@@ -2213,6 +2295,58 @@
         e.preventDefault();
         if (k !== sel) select(k, true);
       });
+
+      // An on-screen keyboard covers the page without resizing it: only the
+      // visual viewport shrinks, and iOS scrolls that to the clue box, pushing
+      // the board off the top. So while the keyboard is up, lay the board and
+      // clue box out in just the part of the page still showing.
+      if (window.visualViewport) {
+        const vv = window.visualViewport;
+        const root = document.documentElement;
+        const { classList, style } = document.body;
+        // Taller than browser bars or a hardware keyboard's shortcut strip,
+        // shorter than any on-screen keyboard.
+        const MIN_KEYBOARD = 120;
+        let on = false;
+        let backTo = 0;
+        const fit = () => {
+          const hidden = Math.max(root.clientHeight, innerHeight) - vv.height * vv.scale;
+          const up = hidden > MIN_KEYBOARD;
+          if (on && !up) {
+            on = false;
+            classList.remove('keyboard', 'beside');
+            scrollTo(0, backTo);
+            if (puzzle) scrollList($(`clue-${sel}`));
+            return;
+          }
+          // Leave a pinch-zoomed page where it is.
+          if (!up || vv.scale > 1.05 || (!on && document.activeElement !== guessEl)) return;
+          style.setProperty('--kb-height', vv.height + 'px');
+          classList.toggle('beside', vv.width >= 560 && vv.width > vv.height * 1.3);
+          if (!on) {
+            on = true;
+            classList.add('keyboard');
+            scrollTo(0, 0);
+          }
+          style.setProperty('--kb-top', Math.max(0, vv.pageTop) + 'px');
+        };
+        guessEl.addEventListener('focus', () => {
+          if (!on) backTo = scrollY;
+          fit();
+        });
+        vv.addEventListener('resize', fit);
+        vv.addEventListener('scroll', fit);
+        addEventListener('scroll', fit);
+        // Everything is in view, so a drag would only pull the board away.
+        document.addEventListener(
+          'touchmove',
+          (e) => {
+            if (on && e.touches.length === 1 && e.target !== guessEl && !$('info').open)
+              e.preventDefault();
+          },
+          { passive: false }
+        );
+      }
 
       // Keep the clue lists as tall as the grid beside them.
       new ResizeObserver(() => {
