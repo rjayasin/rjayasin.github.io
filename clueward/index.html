@@ -1091,8 +1091,7 @@
       body.keyboard :is(#side, #main) {
         display: contents;
       }
-      body.keyboard
-        :is(#brand, #scorebar, #guesses, #known, #leaders, #hint, #clues, #matcher:not(.loading)),
+      body.keyboard :is(#brand, #scorebar, #guesses, #known, #leaders, #hint, #clues, #matcher),
       body.keyboard > #legal {
         display: none;
       }
@@ -1109,35 +1108,68 @@
         width: min(100cqw, 100cqh);
         margin: 0 auto;
       }
+      /* Two lines, to leave the board the most room: the answer and its points
+         between the arrows, then the clue box, check and reveal. */
       body.keyboard #word {
         order: 2;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-rows: auto minmax(17px, auto);
-        gap: 6px 12px;
+        flex-flow: row wrap;
+        align-items: center;
+        gap: 6px 8px;
       }
-      body.keyboard #bar {
-        grid-column: 1 / -1;
-        gap: 4px 8px;
+      body.keyboard :is(#bar, #bar-mid, #under) {
+        display: contents;
+      }
+      body.keyboard #prev-clue {
+        order: 1;
       }
       body.keyboard #answer {
-        font-size: 20px;
-        line-height: 1.2;
+        order: 2;
+        /* long answers shrink to leave the points their room */
+        font-size: clamp(11px, (100vw - 230px) / var(--len, 5) / 0.85, 20px);
+        line-height: 26px;
+        text-indent: 0;
+      }
+      body.keyboard :is(#which, #status) {
+        order: 3;
+        flex: 0 1 auto;
+        min-width: 0;
+        margin-left: auto;
+        font-size: 11px;
+        line-height: 13px;
+        text-align: right;
+      }
+      /* The latest result stands in for the points until typing resumes. */
+      body.keyboard #status {
+        flex: 1 1 0;
+      }
+      body.keyboard :is(#status.stale, #word:has(#status:not(:empty, .stale)) #which),
+      body.keyboard :is(#which .sep, #status .for, #giveup .noun) {
+        display: none;
+      }
+      body.keyboard #which .worth {
+        display: block;
+      }
+      body.keyboard #next-clue {
+        order: 4;
       }
       body.keyboard #guess-form {
-        margin-top: 2px;
+        order: 5;
+        flex: 1 1 calc(100% - 100px);
+        min-width: 0;
         padding: 3px;
       }
       body.keyboard #guess {
         padding-block: 5px;
       }
-      body.keyboard #status {
-        grid-area: 2 / 1;
-        font-size: 11px;
-      }
-      body.keyboard #under {
-        grid-area: 2 / 2;
+      body.keyboard #giveup {
+        order: 6;
+        align-self: stretch;
         margin: 0;
+        padding: 0 10px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        font-size: 12px;
+        text-decoration: none;
       }
       /* Landscape phones and tablets: the clue box goes beside the board. */
       body.keyboard.beside #layout {
@@ -1287,7 +1319,7 @@
           </div>
           <div id="under">
             <div id="matcher"></div>
-            <button id="giveup" type="button">reveal clue</button>
+            <button id="giveup" type="button">reveal<span class="noun"> clue</span></button>
           </div>
           <div id="status"></div>
           <ul id="guesses"></ul>
@@ -1992,10 +2024,11 @@
           const left = Math.max(0, TRIES - st.misses);
           $('which').insertAdjacentHTML(
             'beforeend',
-            ` · ${worthOf(st)} points <span class="pips" role="img" aria-label="${left} of ${TRIES} tries left">${'<i class="on"></i>'.repeat(left)}${'<i></i>'.repeat(TRIES - left)}</span>`
+            `<span class="sep"> · </span><span class="worth">${worthOf(st)} points <span class="pips" role="img" aria-label="${left} of ${TRIES} tries left">${'<i class="on"></i>'.repeat(left)}${'<i></i>'.repeat(TRIES - left)}</span></span>`
           );
         }
         $('answer').textContent = w.ans;
+        $('answer').style.setProperty('--len', w.ans.length);
         $('answer').className = st.won ? 'ok' : st.done && !st.given ? 'bad' : '';
         guessEl.value = '';
         recall = -1;
@@ -2055,6 +2088,7 @@
       }
 
       function setStatus(cls, html) {
+        statusEl.classList.remove('stale');
         statusEl.innerHTML = `<span class="${cls}">${html}</span>`;
       }
       function addGuessLi(g) {
@@ -2198,7 +2232,7 @@
             ? `a clue can't contain ${esc(w.ans)}`
             : g.close
               ? 'close — try another angle'
-              : `no clue like that has run for ${esc(w.ans)}`
+              : `no clue like that has run<span class="for"> for ${esc(w.ans)}</span>`
         );
         guessEl.focus();
       }
@@ -2251,6 +2285,7 @@
       let recall = -1;
       guessEl.addEventListener('input', () => {
         recall = -1;
+        statusEl.classList.add('stale');
       });
       guessEl.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowUp' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
@@ -2308,20 +2343,13 @@
         // shorter than any on-screen keyboard.
         const MIN_KEYBOARD = 120;
         const MOVE = { duration: 280, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
-        const MOVERS = [
-          'grid',
-          'prev-clue',
-          'next-clue',
-          'which',
-          'answer',
-          'guess-form',
-          'giveup',
-        ];
+        const MOVERS = ['grid', 'prev-clue', 'next-clue', 'answer', 'guess-form'];
+        const FADERS = ['which', 'giveup'];
+        // Hidden while the keyboard is up.
         const REST = [
-          'matcher',
           'brand',
           'scorebar',
-          'status',
+          'matcher',
           'guesses',
           'known',
           'clues',
@@ -2333,8 +2361,9 @@
         let moves = [];
 
         // Runs change, which lays the page out anew, then slides everything
-        // from where it was on screen to where it ended up.
-        const glide = (change) => {
+        // from where it was on screen to where it ended up, and fades in what
+        // appeared or moved too far to follow.
+        const glide = (change, fade = []) => {
           const rects = () => MOVERS.map((id) => $(id).getBoundingClientRect());
           const from = rects();
           for (const m of moves) m.cancel();
@@ -2342,17 +2371,28 @@
           change();
           if (reduce.matches) return;
           const to = rects();
+          const move = (id, frames) => moves.push($(id).animate(frames, MOVE));
           MOVERS.forEach((id, i) => {
             const [a, b] = [from[i], to[i]];
             if (!a.width || !b.width) return;
+            const y = a.top + a.height / 2 - b.top - b.height / 2;
+            // The clue box changes width in place, since scaling it would
+            // squash its text.
+            if (id === 'guess-form') {
+              move(id, {
+                transform: [`translate(${a.left - b.left}px, ${y}px)`, 'none'],
+                marginRight: [`${b.width - a.width}px`, '0px'],
+              });
+              return;
+            }
+            const x = a.left + a.width / 2 - b.left - b.width / 2;
             // The board scales with its width, and the answer with its type.
             const k = id === 'grid' ? a.width / b.width : id === 'answer' ? a.height / b.height : 1;
-            const x = a.left + a.width / 2 - b.left - b.width / 2;
-            const y = a.top + a.height / 2 - b.top - b.height / 2;
-            if (Math.abs(x) + Math.abs(y) < 1 && Math.abs(k - 1) < 0.01) return;
-            const transform = `translate(${id === 'which' ? a.left - b.left : x}px, ${y}px) scale(${k})`;
-            moves.push($(id).animate({ transform: [transform, 'none'] }, MOVE));
+            move(id, { transform: [`translate(${x}px, ${y}px) scale(${k})`, 'none'] });
           });
+          // These wait until the board and answer, still sliding, are clear.
+          const late = { opacity: [0, 0, 1], offset: [0, 0.85, 1] };
+          for (const id of fade) move(id, FADERS.includes(id) ? late : { opacity: [0, 1] });
         };
 
         const close = () => {
@@ -2362,9 +2402,7 @@
             style.minHeight = '';
             scrollTo(0, backTo);
             if (puzzle) scrollList($(`clue-${sel}`));
-          });
-          if (reduce.matches) return;
-          for (const id of REST) moves.push($(id).animate({ opacity: [0, 1] }, MOVE));
+          }, [...FADERS, ...REST]);
         };
 
         const fit = () => {
@@ -2379,15 +2417,18 @@
             style.setProperty('--kb-top', top);
             return;
           }
-          glide(() => {
-            // Hold the page's height, so hiding most of it doesn't scroll it.
-            if (!on) style.minHeight = root.scrollHeight + 'px';
-            on = true;
-            style.setProperty('--kb-top', top);
-            style.setProperty('--kb-height', height);
-            classList.add('keyboard');
-            classList.toggle('beside', vv.width >= 560 && vv.width > vv.height * 1.3);
-          });
+          glide(
+            () => {
+              // Hold the page's height, so hiding most of it doesn't scroll it.
+              if (!on) style.minHeight = root.scrollHeight + 'px';
+              on = true;
+              style.setProperty('--kb-top', top);
+              style.setProperty('--kb-height', height);
+              classList.add('keyboard');
+              classList.toggle('beside', vv.width >= 560 && vv.width > vv.height * 1.3);
+            },
+            on ? [] : FADERS
+          );
         };
         guessEl.addEventListener('focus', () => {
           if (!on) backTo = scrollY;
