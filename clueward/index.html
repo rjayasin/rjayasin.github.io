@@ -752,51 +752,89 @@
         border: none;
         outline: none;
       }
-      /* Once an answer is clued or revealed with the keyboard up, its past clues
-         run sideways through the clue box. The box itself only shrinks away,
-         since it has to keep the focus to keep the keyboard. */
-      #past {
-        flex: 1;
-        min-width: 0;
-        align-self: stretch;
-        display: flex;
+      /* Once an answer is clued or revealed with the keyboard up, a button at
+         the left drops down its past clues, over the keyboard. */
+      #past-slot {
+        display: none;
+      }
+      #past-btn {
+        display: inline-flex;
         align-items: center;
-        gap: 20px;
-        padding: 0 24px 0 8px;
-        overflow-x: auto;
-        overscroll-behavior: contain;
-        touch-action: pan-x;
-        scrollbar-width: none;
-        list-style: none;
+        gap: 4px;
+        height: 26px;
+        padding: 0 6px;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        font-size: 10.5px;
+        text-decoration: none;
         white-space: nowrap;
+      }
+      #past-btn[hidden] {
+        display: none;
+      }
+      #past-btn .label,
+      #status .paid {
+        text-box: trim-both cap alphabetic;
+      }
+      /* As in the mini / midi / full switch. */
+      @supports not (text-box: trim-both cap alphabetic) {
+        #past-btn .label,
+        #status .paid {
+          position: relative;
+          top: 1px;
+        }
+      }
+      #past-btn path {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #past-btn svg {
+        transition: transform 0.2s;
+      }
+      #past-btn[aria-expanded='true'] {
+        background: var(--line);
+      }
+      #past-btn[aria-expanded='true'] svg {
+        transform: rotate(180deg);
+      }
+      #past {
+        position: absolute;
+        z-index: 20;
+        top: 32px;
+        left: 0;
+        right: 0;
+        max-height: 264px;
+        padding: 6px 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        list-style: none;
+        background: var(--cell);
+        border: 1px solid var(--frame);
+        border-radius: 10px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
         font-family: 'Libre Franklin', Helvetica, Arial, sans-serif;
         font-size: 15px;
-        -webkit-mask: linear-gradient(to left, transparent, #000 28px);
-        mask: linear-gradient(to left, transparent, #000 28px);
+        line-height: 1.3;
       }
       #past[hidden] {
         display: none;
       }
+      #past li {
+        padding: 6px 14px;
+        overflow-wrap: anywhere;
+      }
       #past .count {
         color: var(--muted);
+        font-size: 12px;
       }
       #past .hit {
         color: var(--ok);
       }
       #past .lost {
         color: var(--bad);
-      }
-      #past:not([hidden]) ~ #guess-btn {
-        margin-left: -8px;
-      }
-      #guess-form:has(#past:not([hidden])) :is(#guess, #field) {
-        flex: 0 0 0;
-        width: 0;
-        margin-right: -8px;
-        padding-inline: 0;
-        overflow: hidden;
-        opacity: 0;
-        pointer-events: none;
       }
       #guess-btn {
         align-self: stretch;
@@ -1245,8 +1283,36 @@
         flex: 0 0 100%;
         min-width: 0;
       }
+      /* The answer is centered, between slots of equal width for the past
+         clues button and the points. */
       body.keyboard #word {
         order: 2;
+        position: relative;
+      }
+      body.keyboard #past-slot {
+        order: 1;
+        display: block;
+        flex: 1 1 0;
+        min-width: 0;
+      }
+      /* Beside a long answer the button drops "clues", then its arrow. */
+      #past-btn:is(.short, .bare) .noun,
+      #past-btn.bare svg {
+        display: none;
+      }
+      body.keyboard #answer {
+        font-size: clamp(11px, (80vw - 183px) / var(--len, 5) / 0.85, 20px);
+      }
+      body.keyboard #which {
+        flex: 1 1 0;
+        margin: 0;
+        white-space: nowrap;
+      }
+      /* A phone's or tablet's own keyboard can't be covered, so there the
+         clues open over the board. */
+      body.keyboard:not(.beside, :has(#keys)) #past {
+        top: auto;
+        bottom: calc(100% + 4px);
       }
       /* the points over the tries left */
       body.keyboard #which .pips {
@@ -1264,23 +1330,24 @@
       body.keyboard #status {
         order: 3;
         flex: 1 1 0;
+        min-width: 0;
         font-size: 11px;
         line-height: 13px;
         text-align: right;
       }
-      /* A win's closest past clue is cut to one line. */
       body.keyboard #status .ok {
-        display: block;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 4px;
+        font-size: 16px;
       }
       /* The star fills the line's height without making it taller. */
       body.keyboard #status .star {
-        font-size: 22px;
-        vertical-align: middle;
+        font-size: 26px;
       }
-      body.keyboard :is(#status.stale, #status .for),
+      body.keyboard :is(#status.stale, #status .long),
+      body:not(.keyboard) #status .short,
       body.keyboard #word:has(#status:not(:empty, .stale)) #which {
         display: none;
       }
@@ -1413,6 +1480,23 @@
               </svg>
             </button>
             <div id="bar-mid">
+              <span id="past-slot">
+                <button
+                  id="past-btn"
+                  type="button"
+                  aria-label="past clues"
+                  aria-controls="past"
+                  aria-expanded="false"
+                  hidden
+                >
+                  <span class="label"
+                    ><span id="past-n"></span> past<span class="noun"> clues</span></span
+                  >
+                  <svg viewBox="0 0 12 8" width="9" height="6" aria-hidden="true">
+                    <path d="M1 1.5l5 5 5-5" />
+                  </svg>
+                </button>
+              </span>
               <span id="which"></span>
               <span id="answer"></span>
               <form id="guess-form" autocomplete="off">
@@ -1423,7 +1507,6 @@
                   spellcheck="false"
                   enterkeyhint="go"
                 />
-                <ul id="past" hidden></ul>
                 <button id="guess-btn" type="submit">check</button>
               </form>
             </div>
@@ -1433,6 +1516,7 @@
               </svg>
             </button>
           </div>
+          <ul id="past" hidden></ul>
           <div id="under">
             <div id="matcher"></div>
             <button id="giveup" type="button">reveal<span class="noun"> clue</span></button>
@@ -2307,11 +2391,16 @@
         if (st.done && !held) blurGuess();
         guessEl.disabled = st.done && !held;
         $('guess-btn').textContent = held ? 'next' : 'check';
-        $('past').hidden = !held;
+        togglePast(false);
+        $('past-btn').hidden = !held;
         guessEl.placeholder = st.done
           ? st.won
-            ? 'clued'
-            : 'revealed'
+            ? held && !st.exact
+              ? `≈ ${st.best}`
+              : 'clued'
+            : held
+              ? w.clue
+              : 'revealed'
           : `write a clue for ${w.ans}`;
         guessEl.value = '';
         caret = 0;
@@ -2331,8 +2420,8 @@
         else if (held)
           setStatus(
             'ok',
-            `✓ +${st.paid || 0} points` +
-              (st.exact ? ' <span class="star">★</span>' : `<br>≈ <q>${esc(st.best)}</q>`)
+            `<span class="paid">+${st.paid || 0}</span>` +
+              (st.exact ? '<span class="star">★</span>' : '')
           );
         else if (st.won) {
           setStatus(
@@ -2356,7 +2445,6 @@
         if (held) showPast();
       }
 
-      const pastCount = (w) => `${w.past.length} past clue${w.past.length === 1 ? '' : 's'}`;
       // The most common come first, after the puzzle's own if it was revealed.
       function showPast() {
         const w = puzzle.words[sel];
@@ -2369,14 +2457,21 @@
         };
         const el = $('past');
         el.replaceChildren();
-        el.scrollLeft = 0;
+        const count = (n) => {
+          const noun = n === 1 ? ' clue' : ' clues';
+          $('past-n').textContent = n;
+          $('past-btn').querySelector('.noun').textContent = noun;
+          $('past-btn').setAttribute('aria-label', `${n} past${noun}`);
+          fitPast();
+        };
         pastOf(w)
           .catch(() => {})
           .then(() => {
             if (!held || puzzle.words[sel] !== w) return;
             const past = w.past || [];
+            count(past.length || 1);
             el.replaceChildren(
-              item(past.length ? pastCount(w) : clueLabel(), 'count'),
+              ...(past.length ? [] : [item(clueLabel(), 'count')]),
               ...(st.won ? [] : [item(w.clue, st.given ? '' : 'lost')]),
               ...past
                 .filter((c) => st.won || c !== w.clue)
@@ -2385,12 +2480,33 @@
           });
       }
 
+      function togglePast(open) {
+        $('past').hidden = !open;
+        $('past').scrollTop = 0;
+        $('past-btn').setAttribute('aria-expanded', open);
+      }
+      // Shows as much of the button's label as fits beside the answer.
+      function fitPast() {
+        const btn = $('past-btn');
+        for (const cls of ['', 'short', 'bare']) {
+          btn.className = cls;
+          if (btn.offsetWidth <= $('past-slot').clientWidth) return;
+        }
+      }
+      new ResizeObserver(fitPast).observe($('past-slot'));
+      $('past-btn').addEventListener('click', () => togglePast($('past').hidden));
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#past, #past-btn')) togglePast(false);
+      });
+
       function showKnown() {
         const w = puzzle.words[sel];
         const st = state[sel];
         const known = $('known');
         known.hidden = false;
-        known.querySelector('summary').textContent = `${pastCount(w)} for ${w.ans}`;
+        known.querySelector('summary').textContent = `${w.past.length} past clue${
+          w.past.length === 1 ? '' : 's'
+        } for ${w.ans}`;
         const kl = known.querySelector('ul');
         kl.textContent = '';
         for (const c of w.past) {
@@ -2543,10 +2659,10 @@
         setStatus(
           g.why || g.close ? 'close' : 'bad',
           g.why
-            ? `a clue can't contain ${esc(w.ans)}`
+            ? `<span class="short">contains the answer</span><span class="long">a clue can't contain ${esc(w.ans)}</span>`
             : g.close
-              ? 'close — try another angle'
-              : `no clue like that has run<span class="for"> for ${esc(w.ans)}</span>`
+              ? 'close<span class="long"> — try another angle</span>'
+              : `<span class="short">no match</span><span class="long">no clue like that has run for ${esc(w.ans)}</span>`
         );
         // Checking with a hardware keyboard leaves the iPhone one down.
         if (!keys || writing()) focusGuess();
@@ -2558,7 +2674,7 @@
         else submitGuess(guessEl.value);
       });
       // Pressing check leaves the clue box focused, so the keyboard stays up.
-      for (const id of ['guess-btn', 'giveup', 'past'])
+      for (const id of ['guess-btn', 'giveup', 'past', 'past-btn'])
         $(id).addEventListener('mousedown', (e) => e.preventDefault());
       // A held box takes no typing, only enter, which submits it as a line break.
       guessEl.addEventListener('beforeinput', (e) => {
@@ -2820,7 +2936,9 @@
           requestAnimationFrame(() => (guessEl.style.transform = ''));
         });
 
-        // Everything is in view, so a drag would only pull the board away.
+        // Everything but a long list of past clues is in view, so a drag would
+        // only pull the board away.
+        const scrolls = (el) => el && el.scrollHeight > el.clientHeight;
         document.addEventListener(
           'touchmove',
           (e) => {
@@ -2828,7 +2946,7 @@
               on &&
               e.touches.length === 1 &&
               e.target !== guessEl &&
-              !e.target.closest('#past') &&
+              !scrolls(e.target.closest('#past')) &&
               !$('info').open
             )
               e.preventDefault();
