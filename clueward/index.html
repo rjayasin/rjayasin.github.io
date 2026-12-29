@@ -697,6 +697,7 @@
         }
       }
       #which {
+        min-height: 1lh;
         color: var(--muted);
       }
       .pips {
@@ -1032,34 +1033,68 @@
         }
       }
       /* Phones in portrait: one column with the clue box right under the
-         grid, so a tapped entry and the box to clue it are both in view. */
+         grid. Everything down to the clue box fits on the first screen, the
+         board giving up width on short ones. The script has the same query. */
       @media (max-width: 760px) and (orientation: portrait), (max-width: 640px) {
+        body {
+          padding-top: 12px;
+        }
         #layout {
           flex-direction: column;
           align-items: stretch;
-          gap: 32px;
+          gap: 12px;
         }
         #side,
         #main {
           display: contents;
         }
         #brand {
-          margin-bottom: -8px;
+          gap: 12px;
+          margin-bottom: 0;
+        }
+        #scorebar {
+          flex-flow: row wrap;
+          align-items: center;
+          gap: 6px 12px;
+          font-size: 12px;
+        }
+        #meta .kind {
+          display: none;
+        }
+        #tally {
+          flex: 1 0 auto;
+          max-width: 100%;
+          min-height: 26px;
+          gap: 4px 12px;
+        }
+        #progress {
+          flex: 0 0 100%;
         }
         #grid-wrap {
+          /* the lines around the board, then the logo, which scales */
+          --around: calc(214px + (100vw - 32px) / 8 + 6px);
           order: 1;
-          width: min(100%, calc(100dvh - 32px));
+          width: min(100%, max(240px, 100svh - var(--around)));
           min-width: 0;
+          margin: 0 auto;
+        }
+        /* the date and author take a line of their own */
+        body.full #grid-wrap {
+          --around: calc(236px + (100vw - 32px) / 8 + 6px);
         }
         #word {
           order: 2;
+        }
+        #clues,
+        #leaders,
+        #hint {
+          margin-top: 16px;
         }
         #clues {
           order: 4;
         }
         #leaders {
           order: 5;
-          margin-top: 0;
         }
         #hint {
           order: 6;
@@ -1102,66 +1137,54 @@
         max-width: none;
         min-width: 0;
         min-height: 0;
+        margin: 0;
         container-type: size;
       }
       body.keyboard #grid {
         width: min(100cqw, 100cqh);
         margin: 0 auto;
       }
-      /* Two lines, to leave the board the most room: the answer and its points
+      /* On phones, and anywhere an on-screen keyboard is up, the clue box is
+         two lines, to leave the board the most room: the answer and its points
          between the arrows, then the clue box, check and reveal. */
-      body.keyboard #word {
-        order: 2;
+      body.condensed #word {
         flex-flow: row wrap;
         align-items: center;
         gap: 6px 8px;
       }
-      body.keyboard :is(#bar, #bar-mid, #under) {
+      body.condensed :is(#bar, #bar-mid, #under) {
         display: contents;
       }
-      body.keyboard #prev-clue {
+      body.condensed #prev-clue {
         order: 1;
       }
-      body.keyboard #answer {
+      body.condensed #answer {
         order: 2;
         /* long answers shrink to leave the points their room */
         font-size: clamp(11px, (100vw - 230px) / var(--len, 5) / 0.85, 20px);
         line-height: 26px;
         text-indent: 0;
       }
-      body.keyboard :is(#which, #status) {
+      body.condensed #which {
         order: 3;
-        flex: 0 1 auto;
         min-width: 0;
         margin-left: auto;
         font-size: 11px;
         line-height: 13px;
         text-align: right;
       }
-      /* The latest result stands in for the points until typing resumes. */
-      body.keyboard #status {
-        flex: 1 1 0;
-      }
-      body.keyboard :is(#status.stale, #word:has(#status:not(:empty, .stale)) #which),
-      body.keyboard :is(#which .sep, #status .for, #giveup .noun) {
+      body.condensed #giveup .noun {
         display: none;
       }
-      body.keyboard #which .worth {
-        display: block;
-      }
-      body.keyboard #next-clue {
+      body.condensed #next-clue {
         order: 4;
       }
-      body.keyboard #guess-form {
+      body.condensed #guess-form {
         order: 5;
         flex: 1 1 calc(100% - 100px);
         min-width: 0;
-        padding: 3px;
       }
-      body.keyboard #guess {
-        padding-block: 5px;
-      }
-      body.keyboard #giveup {
+      body.condensed #giveup {
         order: 6;
         align-self: stretch;
         margin: 0;
@@ -1170,6 +1193,38 @@
         border-radius: 8px;
         font-size: 12px;
         text-decoration: none;
+      }
+      body.condensed :is(#matcher, #status, #guesses, #known) {
+        order: 7;
+        flex: 0 0 100%;
+        min-width: 0;
+      }
+      body.keyboard #word {
+        order: 2;
+      }
+      /* the points over the tries left */
+      body.keyboard #which .pips {
+        display: flex;
+        justify-content: flex-end;
+        margin: 2px 0 0;
+      }
+      body.keyboard #guess-form {
+        padding: 3px;
+      }
+      body.keyboard #guess {
+        padding-block: 5px;
+      }
+      /* The latest result stands in for the points until typing resumes. */
+      body.keyboard #status {
+        order: 3;
+        flex: 1 1 0;
+        font-size: 11px;
+        line-height: 13px;
+        text-align: right;
+      }
+      body.keyboard :is(#status.stale, #status .for),
+      body.keyboard #word:has(#status:not(:empty, .stale)) #which {
+        display: none;
       }
       /* Landscape phones and tablets: the clue box goes beside the board. */
       body.keyboard.beside #layout {
@@ -1515,7 +1570,6 @@
       const score = () => state.reduce((s, st) => s + (st.paid || 0), 0);
       // A mini's or midi's clues are its answers' most common past clues.
       const clueLabel = () => (game.kind === 'full' ? "the puzzle's clue" : 'the most common clue');
-      const label = (w) => `${w.n} ${w.dir === 'a' ? 'across' : 'down'}`;
 
       $('info').innerHTML = `
         <button id="info-close" type="button" aria-label="close">×</button>
@@ -1817,7 +1871,10 @@
       function render() {
         const p = puzzle;
         const meta = [];
-        if (game.day) meta.push(`daily ${game.kind === 'full' ? '' : game.kind + ' '}#${game.day}`);
+        if (game.day)
+          meta.push(
+            `daily ${game.kind === 'full' ? '' : `<span class="kind">${game.kind} </span>`}#${game.day}`
+          );
         if (game.kind === 'full')
           meta.push(
             new Date(p.date + 'T12:00').toLocaleDateString(undefined, {
@@ -1826,9 +1883,9 @@
               day: 'numeric',
               year: 'numeric',
             }),
-            p.by
+            esc(p.by)
           );
-        $('meta').textContent = meta.join(' · ');
+        $('meta').innerHTML = meta.join(' · ');
         $('today').hidden = !!game.day;
         const step = p.size > 5 ? 30 : 60;
         const mid = (p.size - 1) / 2;
@@ -2019,12 +2076,12 @@
       function showWord() {
         const w = puzzle.words[sel];
         const st = state[sel];
-        $('which').textContent = label(w);
+        $('which').textContent = '';
         if (!st.done) {
           const left = Math.max(0, TRIES - st.misses);
           $('which').insertAdjacentHTML(
             'beforeend',
-            `<span class="sep"> · </span><span class="worth">${worthOf(st)} points <span class="pips" role="img" aria-label="${left} of ${TRIES} tries left">${'<i class="on"></i>'.repeat(left)}${'<i></i>'.repeat(TRIES - left)}</span></span>`
+            `${worthOf(st)} points <span class="pips" role="img" aria-label="${left} of ${TRIES} tries left">${'<i class="on"></i>'.repeat(left)}${'<i></i>'.repeat(TRIES - left)}</span>`
           );
         }
         $('answer').textContent = w.ans;
@@ -2330,6 +2387,18 @@
         if (k !== sel) select(k, true);
       });
 
+      // The phone layout's media query, as in the stylesheet.
+      const phone = matchMedia(
+        '(max-width: 760px) and (orientation: portrait), (max-width: 640px)'
+      );
+      const condense = () =>
+        document.body.classList.toggle(
+          'condensed',
+          phone.matches || document.body.classList.contains('keyboard')
+        );
+      phone.addEventListener('change', condense);
+      condense();
+
       // An on-screen keyboard covers the page without resizing it: only the
       // visual viewport shrinks, and iOS scrolls that to the clue box, pushing
       // the board off the top. So while the keyboard is up, lay the board and
@@ -2344,12 +2413,14 @@
         const MIN_KEYBOARD = 120;
         const MOVE = { duration: 280, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
         const MOVERS = ['grid', 'prev-clue', 'next-clue', 'answer', 'guess-form'];
-        const FADERS = ['which', 'giveup'];
+        // These keep their places on a phone, but not elsewhere.
+        const EITHER = ['which', 'giveup'];
         // Hidden while the keyboard is up.
         const REST = [
           'brand',
           'scorebar',
           'matcher',
+          'status',
           'guesses',
           'known',
           'clues',
@@ -2364,7 +2435,8 @@
         // from where it was on screen to where it ended up, and fades in what
         // appeared or moved too far to follow.
         const glide = (change, fade = []) => {
-          const rects = () => MOVERS.map((id) => $(id).getBoundingClientRect());
+          const movers = phone.matches ? [...MOVERS, ...EITHER] : MOVERS;
+          const rects = () => movers.map((id) => $(id).getBoundingClientRect());
           const from = rects();
           for (const m of moves) m.cancel();
           moves = [];
@@ -2372,7 +2444,7 @@
           if (reduce.matches) return;
           const to = rects();
           const move = (id, frames) => moves.push($(id).animate(frames, MOVE));
-          MOVERS.forEach((id, i) => {
+          movers.forEach((id, i) => {
             const [a, b] = [from[i], to[i]];
             if (!a.width || !b.width) return;
             const y = a.top + a.height / 2 - b.top - b.height / 2;
@@ -2385,24 +2457,29 @@
               });
               return;
             }
-            const x = a.left + a.width / 2 - b.left - b.width / 2;
+            // The points stay against the arrow as they stack.
+            const x =
+              id === 'which' ? a.right - b.right : a.left + a.width / 2 - b.left - b.width / 2;
             // The board scales with its width, and the answer with its type.
             const k = id === 'grid' ? a.width / b.width : id === 'answer' ? a.height / b.height : 1;
             move(id, { transform: [`translate(${x}px, ${y}px) scale(${k})`, 'none'] });
           });
-          // These wait until the board and answer, still sliding, are clear.
+          // The ones that change places wait until the board and answer, still
+          // sliding, are clear.
           const late = { opacity: [0, 0, 1], offset: [0, 0.85, 1] };
-          for (const id of fade) move(id, FADERS.includes(id) ? late : { opacity: [0, 1] });
+          if (fade.length && !phone.matches) for (const id of EITHER) move(id, late);
+          for (const id of fade) move(id, { opacity: [0, 1] });
         };
 
         const close = () => {
           on = false;
           glide(() => {
             classList.remove('keyboard', 'beside');
+            condense();
             style.minHeight = '';
             scrollTo(0, backTo);
             if (puzzle) scrollList($(`clue-${sel}`));
-          }, [...FADERS, ...REST]);
+          }, REST);
         };
 
         const fit = () => {
@@ -2425,9 +2502,10 @@
               style.setProperty('--kb-top', top);
               style.setProperty('--kb-height', height);
               classList.add('keyboard');
+              condense();
               classList.toggle('beside', vv.width >= 560 && vv.width > vv.height * 1.3);
             },
-            on ? [] : FADERS
+            on ? [] : ['status']
           );
         };
         guessEl.addEventListener('focus', () => {
