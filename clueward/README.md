@@ -20,6 +20,8 @@ match is decided, and how the minis and midis are built.
 - `index.html`: the game. Its `Matcher` loads the worker, caches vectors,
   embeds an entry's past clues while it's selected, and hands the model to
   `ClueMatcher.judge`.
+- `keyboard.js`, `keyboard.css`: a copy of the iPhone's keyboard, used on iPhones
+  so that iOS's own, and the bar above it that a page can't hide, never opens.
 - `data/past/*.json`: every past clue for each answer, most common first (ties
   shortest first), sharded by an FNV-1a hash of the answer. Written by
   `scripts/build-clueward.js`.

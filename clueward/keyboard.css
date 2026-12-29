@@ -1,0 +1,229 @@
+/* The iPhone keyboard in keyboard.js. Sizes and dark colours were measured
+   from a screenshot of iOS 26's own at 402 points wide. */
+#keys {
+  --kb-bg: #dcdde2;
+  --kb-key: #fff;
+  --kb-down: #bfc1c8;
+  --kb-ink: #000;
+  --side: 6.7px;
+  --gap: 6.2px;
+  --key-h: 43px;
+  --row-gap: 11px;
+  position: fixed;
+  z-index: 10;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 11px env(safe-area-inset-right) max(10px, env(safe-area-inset-bottom))
+    env(safe-area-inset-left);
+  border-radius: 26px 26px 0 0;
+  background: var(--kb-bg);
+  /* carries the colour on under Safari's see-through toolbar */
+  box-shadow: 0 100px 0 var(--kb-bg);
+  color: var(--kb-ink);
+  font-family: -apple-system, system-ui, Helvetica, Arial, sans-serif;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0s;
+}
+body.dark #keys {
+  --kb-bg: #303030;
+  --kb-key: #6e6e6e;
+  --kb-down: #8c8c8c;
+  --kb-ink: #fff;
+}
+#keys:not(.up) {
+  transform: translateY(100%);
+  visibility: hidden;
+  box-shadow: none;
+  transition-delay: 0s, 0.28s;
+}
+#keys .layer {
+  container-type: inline-size;
+}
+#keys .layer[hidden] {
+  display: none;
+}
+#keys .row {
+  /* one letter key and its gap */
+  --pitch: calc((100cqw - 2 * var(--side) + var(--gap)) / 10);
+  display: flex;
+  justify-content: center;
+  gap: var(--gap);
+  padding: 0 var(--side);
+}
+#keys .row + .row {
+  margin-top: var(--row-gap);
+}
+#keys button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(var(--pitch) - var(--gap));
+  height: var(--key-h);
+  padding: 0;
+  border-radius: 8.5px;
+  background: var(--kb-key);
+  color: inherit;
+  font:
+    400 22px / 1 -apple-system,
+    system-ui,
+    Helvetica,
+    Arial,
+    sans-serif;
+  text-decoration: none;
+  touch-action: none;
+}
+#keys .layer[data-layer='abc']:not(.upper) .char {
+  padding-bottom: 3px;
+  font-size: 25px;
+}
+#keys .layer:not([data-layer='abc']) .third .char {
+  width: calc(var(--pitch) * 7 / 5 - var(--gap));
+}
+#keys .third {
+  justify-content: space-between;
+}
+#keys .third .mid {
+  display: flex;
+  gap: var(--gap);
+}
+#keys :is(.shift, .del, .third .layer-key) {
+  width: calc(var(--pitch) * 1.5 - 14px);
+}
+#keys :is(.layer-key, .enter) {
+  width: calc(var(--pitch) * 2.5 - var(--gap));
+  font-size: 18px;
+}
+#keys .space {
+  width: calc(var(--pitch) * 5 - var(--gap));
+}
+#keys button.down {
+  background: var(--kb-down);
+}
+#keys button.char.down {
+  background: var(--kb-key);
+}
+#keys .enter {
+  background: #0000f4;
+  color: #fff;
+}
+#keys .enter.down {
+  background: #4a4aff;
+}
+#keys button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#keys .shift path {
+  stroke-width: 5;
+}
+#keys .upper .shift .arrow {
+  fill: currentColor;
+}
+#keys .layer:not(.caps) .shift .bar {
+  display: none;
+}
+/* Holding space turns the keyboard into a trackpad for the caret. */
+#keys.trackpad button > * {
+  opacity: 0;
+}
+#keys button > * {
+  transition: opacity 0.15s;
+}
+/* The pressed letter, enlarged above its key. */
+#callout {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.3));
+}
+#callout[hidden] {
+  display: none;
+}
+#callout path {
+  fill: var(--kb-key);
+}
+#callout text {
+  fill: var(--kb-ink);
+  font-size: 34px;
+  text-anchor: middle;
+}
+@media (orientation: landscape) {
+  #keys {
+    --key-h: 32px;
+    --row-gap: 7px;
+    padding-top: 8px;
+  }
+  #keys button {
+    border-radius: 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #keys {
+    transition: none;
+  }
+}
+/* The clue box's stand-in for its input, which is never focused, since iOS
+   would put its own keyboard and the bar above it on screen. */
+#field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0 8px 8px;
+  overflow: hidden;
+  font-size: 1.4em;
+  line-height: 1.3;
+  white-space: pre;
+  cursor: text;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#field.off,
+#field .hint {
+  color: var(--muted);
+}
+#field .hint {
+  opacity: 0.6;
+  font-size: 0.75em;
+}
+#field .caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.2em;
+  margin: 0 -1px;
+  border-radius: 1px;
+  vertical-align: text-bottom;
+}
+#guess-form.on {
+  border-color: var(--gold);
+}
+#guess-form.on .caret {
+  background: var(--sel-edge);
+  animation: caret 1.06s infinite;
+}
+@keyframes caret {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  65%,
+  90% {
+    opacity: 0;
+  }
+}
+body.keyboard #field {
+  padding-block: 5px;
+}

@@ -1260,6 +1260,8 @@
     </style>
     <script src="/common.js"></script>
     <script src="matcher.js"></script>
+    <link rel="stylesheet" href="keyboard.css" />
+    <script src="keyboard.js"></script>
   </head>
   <body class="dark mini">
     <div id="layout">
@@ -1525,6 +1527,149 @@
       const statusEl = $('status');
       const esc = Common.escHtml;
       const fine = () => matchMedia('(pointer: fine)').matches;
+
+      // --- the clue box -----------------------------------------------------
+      // iPhones get the keyboard in keyboard.js. There guessEl is hidden and
+      // never focused, which would open iOS's keyboard, but still holds the
+      // text, and #field draws it with a caret.
+      const keys =
+        /iPhone|iPod/.test(navigator.userAgent) &&
+        PhoneKeyboard.create({
+          before: () => guessEl.value.slice(0, caret),
+          insert: (text) => edit(caret, caret, text),
+          erase(word) {
+            const before = guessEl.value.slice(0, caret);
+            // by whole characters, since some take two places in a string
+            edit(before.replace(word ? /\S*\s*$/ : /.$/su, '').length, caret, '');
+          },
+          move(n) {
+            caret = Math.min(Math.max(caret + n, 0), guessEl.value.length);
+            paintField();
+          },
+          enter: () => $('guess-form').requestSubmit(),
+        });
+      let caret = 0;
+      let field = null;
+      const writing = () =>
+        keys ? $('guess-form').classList.contains('on') : document.activeElement === guessEl;
+      function focusGuess(options) {
+        if (!keys) return guessEl.focus(options);
+        if (guessEl.disabled) return;
+        keys.show();
+        $('guess-form').classList.add('on');
+        guessEl.dispatchEvent(new Event('focus'));
+      }
+      function blurGuess() {
+        if (!keys) return guessEl.blur();
+        if (!writing()) return;
+        keys.hide();
+        $('guess-form').classList.remove('on');
+        guessEl.dispatchEvent(new Event('blur'));
+      }
+      function setGuess(text) {
+        guessEl.value = text;
+        caret = text.length;
+        if (!keys) return guessEl.setSelectionRange(caret, caret);
+        paintField();
+        keys.sync();
+      }
+      function edit(from, to, text) {
+        if (held || guessEl.disabled) return;
+        const { value } = guessEl;
+        guessEl.value = value.slice(0, from) + text + value.slice(to);
+        caret = from + text.length;
+        paintField();
+        guessEl.dispatchEvent(new Event('input'));
+      }
+      function paintField() {
+        const { value } = guessEl;
+        const bar = document.createElement('i');
+        bar.className = 'caret';
+        const hint = document.createElement('span');
+        hint.className = 'hint';
+        hint.textContent = value ? '' : guessEl.placeholder;
+        field.replaceChildren(value.slice(0, caret), bar, value.slice(caret), hint);
+        field.classList.toggle('off', guessEl.disabled);
+        field.setAttribute('aria-disabled', guessEl.disabled);
+        // Keep the caret in view, with a little room past it.
+        const x = bar.offsetLeft;
+        if (!value) field.scrollLeft = 0;
+        else if (x < field.scrollLeft + 8) field.scrollLeft = x - 40;
+        else if (x > field.scrollLeft + field.clientWidth - 8)
+          field.scrollLeft = x - field.clientWidth + 8;
+      }
+      if (keys) {
+        field = document.createElement('div');
+        field.id = 'field';
+        field.setAttribute('role', 'textbox');
+        field.setAttribute('aria-label', 'write a clue');
+        guessEl.hidden = true;
+        guessEl.after(field);
+        // Puts the caret at the gap between letters nearest to x.
+        const placeCaret = (x) => {
+          const range = document.createRange();
+          let best = [Infinity, 0];
+          let at = 0;
+          for (const node of field.childNodes) {
+            if (node.nodeType !== Node.TEXT_NODE) continue;
+            for (let i = 0; i < node.length; i++) {
+              range.setStart(node, i);
+              range.setEnd(node, i + 1);
+              const r = range.getBoundingClientRect();
+              for (const [edge, k] of [
+                [r.left, at + i],
+                [r.right, at + i + 1],
+              ])
+                if (Math.abs(edge - x) < best[0]) best = [Math.abs(edge - x), k];
+            }
+            at += node.length;
+          }
+          caret = best[1];
+          paintField();
+          keys.sync();
+        };
+        field.addEventListener('click', (e) => {
+          if (guessEl.disabled) return;
+          placeCaret(e.clientX);
+          focusGuess();
+        });
+        field.addEventListener('pointermove', (e) => {
+          if (keys.up && e.buttons) placeCaret(e.clientX);
+        });
+        // As with iOS's keyboard, a tap on nothing in particular puts it away.
+        // Checked on the way down, before the clue box redraws what was tapped.
+        document.addEventListener(
+          'click',
+          (e) => {
+            if (keys.up && !e.target.closest('#keys, #field, button, .sq:not(.block)')) blurGuess();
+          },
+          true
+        );
+        // A hardware keyboard types here too, without opening this one.
+        addEventListener(
+          'keydown',
+          (e) => {
+            if (e.metaKey || e.ctrlKey || !puzzle || $('info').open || guessEl.disabled) return;
+            if (e.target.closest('button, summary, a')) return;
+            const { value } = guessEl;
+            if ([...e.key].length === 1) edit(caret, caret, e.key);
+            else if (e.key === 'Backspace')
+              edit(value.slice(0, caret).replace(/.$/su, '').length, caret, '');
+            else if (e.key === 'Enter' && !state[sel].done) $('guess-form').requestSubmit();
+            else if (value && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+              caret += e.key === 'ArrowLeft' ? -1 : 1;
+              caret = Math.min(Math.max(caret, 0), value.length);
+              paintField();
+            } else if (e.key === 'ArrowUp') recallTry();
+            else if (e.key === 'Escape') blurGuess();
+            else return;
+            keys.sync();
+            e.preventDefault();
+            e.stopImmediatePropagation();
+          },
+          true
+        );
+      }
 
       // --- persistence ------------------------------------------------------
       // daily is today's puzzle and cur the random one in progress, so a
@@ -2042,7 +2187,7 @@
           () => {}
         );
         if (focus && !state[k].done && (fine() || typing))
-          guessEl.focus({ preventScroll: document.body.classList.contains('keyboard') });
+          focusGuess({ preventScroll: document.body.classList.contains('keyboard') });
       }
 
       // Scrolls only the clue list, not the page, which on a phone would
@@ -2061,7 +2206,7 @@
       document.addEventListener(
         'pointerdown',
         () => {
-          typing = document.activeElement === guessEl;
+          typing = writing();
         },
         true
       );
@@ -2100,11 +2245,10 @@
         $('answer').textContent = w.ans;
         $('answer').style.setProperty('--len', w.ans.length);
         $('answer').className = st.won ? 'ok' : st.done && !st.given ? 'bad' : '';
-        guessEl.value = '';
         recall = -1;
         held = hold;
         // Disabling a focused box drops the keyboard without a blur event.
-        if (st.done && !held) guessEl.blur();
+        if (st.done && !held) blurGuess();
         guessEl.disabled = st.done && !held;
         $('guess-btn').textContent = held ? 'next' : 'check';
         guessEl.placeholder = st.done
@@ -2112,6 +2256,12 @@
             ? 'clued'
             : 'revealed'
           : `write a clue for ${w.ans}`;
+        guessEl.value = '';
+        caret = 0;
+        if (keys) {
+          paintField();
+          keys.sync();
+        }
         $('guess-btn').disabled = st.done && !held;
         $('giveup').hidden = st.done;
         const ul = $('guesses');
@@ -2284,11 +2434,7 @@
           st.exact = !!v.exact;
           st.paid = worthOf(st) + (st.exact ? EXACT : 0);
           settle(k, true);
-          showWord(
-            nextOpen(k) >= 0 &&
-              document.activeElement === guessEl &&
-              document.body.classList.contains('keyboard')
-          );
+          showWord(nextOpen(k) >= 0 && writing() && document.body.classList.contains('keyboard'));
           if (nextOpen(k) >= 0 && fine() && !held)
             statusEl.firstChild.insertAdjacentHTML(
               'beforeend',
@@ -2316,7 +2462,8 @@
               ? 'close — try another angle'
               : `no clue like that has run<span class="for"> for ${esc(w.ans)}</span>`
         );
-        guessEl.focus();
+        // Checking with a hardware keyboard leaves the iPhone one down.
+        if (!keys || writing()) focusGuess();
       }
 
       $('guess-form').addEventListener('submit', (e) => {
@@ -2372,18 +2519,20 @@
 
       // ↑ in the clue box steps back through this entry's tries, newest first.
       let recall = -1;
+      function recallTry() {
+        const tries = state[sel].guesses.map((g) => g.text).reverse();
+        if (!tries.length) return false;
+        recall = Math.min(recall + 1, tries.length - 1);
+        setGuess(tries[recall]);
+        return true;
+      }
       guessEl.addEventListener('input', () => {
         recall = -1;
         statusEl.classList.add('stale');
       });
       guessEl.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowUp' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
-          const tries = state[sel].guesses.map((g) => g.text).reverse();
-          if (!tries.length) return;
-          e.preventDefault();
-          recall = Math.min(recall + 1, tries.length - 1);
-          guessEl.value = tries[recall];
-          guessEl.setSelectionRange(guessEl.value.length, guessEl.value.length);
+          if (recallTry()) e.preventDefault();
         }
         if (e.key === 'Escape') guessEl.blur();
       });
@@ -2517,12 +2666,15 @@
 
         const fit = () => {
           const hidden = Math.max(root.clientHeight, innerHeight) - vv.height * vv.scale;
-          const up = hidden > MIN_KEYBOARD;
+          const up = keys ? keys.up : hidden > MIN_KEYBOARD;
           if (on && !up) return close();
           // Leave a pinch-zoomed page where it is.
-          if (!up || vv.scale > 1.05 || (!on && document.activeElement !== guessEl)) return;
+          if (!up || vv.scale > 1.05 || (!on && !writing())) return;
           const top = Math.max(0, vv.pageTop) + 'px';
-          const height = vv.height + 'px';
+          // The game's own keyboard covers the page without the viewport
+          // knowing; its offsetTop is where it ends up, not where it's sliding.
+          const strip = keys ? keys.el.offsetTop : vv.height;
+          const height = strip + 'px';
           if (on && style.getPropertyValue('--kb-height') === height) {
             style.setProperty('--kb-top', top);
             return;
@@ -2536,7 +2688,7 @@
               style.setProperty('--kb-height', height);
               classList.add('keyboard');
               condense();
-              classList.toggle('beside', vv.width >= 560 && vv.width > vv.height * 1.3);
+              classList.toggle('beside', vv.width >= 560 && vv.width > strip * 1.3);
             },
             on ? [] : ['status']
           );
@@ -2549,7 +2701,7 @@
         // back as soon as the box loses focus, unless a tap on another square
         // is about to return it.
         guessEl.addEventListener('blur', () => {
-          setTimeout(() => on && document.activeElement !== guessEl && close(), 30);
+          setTimeout(() => on && !writing() && close(), 30);
         });
         vv.addEventListener('resize', fit);
         vv.addEventListener('scroll', fit);
