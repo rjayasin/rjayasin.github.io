@@ -1229,8 +1229,10 @@
         text-overflow: ellipsis;
         white-space: nowrap;
       }
+      /* The star fills the line's height without making it taller. */
       body.keyboard #status .star {
-        font-size: 1em;
+        font-size: 22px;
+        vertical-align: middle;
       }
       body.keyboard :is(#status.stale, #status .for),
       body.keyboard #word:has(#status:not(:empty, .stale)) #which {
