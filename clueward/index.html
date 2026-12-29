@@ -823,6 +823,9 @@
         display: none;
       }
       #past li {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
         padding: 6px 14px;
         overflow-wrap: anywhere;
       }
@@ -830,11 +833,10 @@
         color: var(--muted);
         font-size: 12px;
       }
-      #past .hit {
-        color: var(--ok);
-      }
-      #past .lost {
-        color: var(--bad);
+      #past .times {
+        flex: none;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
       }
       #guess-btn {
         align-self: stretch;
@@ -1982,18 +1984,24 @@
         return ((h >>> 0) % SHARDS).toString(16).padStart(2, '0');
       }
       const shards = new Map();
-      function pastOf(w) {
-        if (w.past) return Promise.resolve(w.past);
-        const s = shardOf(w.ans);
-        if (!shards.has(s)) {
-          const load = fetch(`data/past/${s}.json`).then((r) => {
-            if (!r.ok) throw new Error(`past clues ${s}: ${r.status}`);
+      function shard(dir, w) {
+        const url = `data/${dir}/${shardOf(w.ans)}.json`;
+        if (!shards.has(url)) {
+          const load = fetch(url).then((r) => {
+            if (!r.ok) throw new Error(`${url}: ${r.status}`);
             return r.json();
           });
-          load.catch(() => shards.delete(s));
-          shards.set(s, load);
+          load.catch(() => shards.delete(url));
+          shards.set(url, load);
         }
-        return shards.get(s).then((bank) => {
+        return shards.get(url);
+      }
+      // How many times each of an answer's past clues has run, in their order,
+      // leaving off the ones at the end that have run once.
+      const countsOf = (w) => shard('counts', w).then((counts) => counts[w.ans] || []);
+      function pastOf(w) {
+        if (w.past) return Promise.resolve(w.past);
+        return shard('past', w).then((bank) => {
           w.past = [...(bank[w.ans] || []), ...(w.own ? [w.clue] : [])];
           return w.past;
         });
@@ -2445,14 +2453,22 @@
         if (held) showPast();
       }
 
-      // The most common come first, after the puzzle's own if it was revealed.
+      // The most common come first, each with the times it has run.
       function showPast() {
         const w = puzzle.words[sel];
-        const st = state[sel];
-        const item = (text, cls) => {
+        const item = (text, cls, times) => {
           const li = document.createElement('li');
-          li.textContent = text;
           li.className = cls;
+          const clue = document.createElement('span');
+          clue.textContent = text;
+          li.append(clue);
+          if (times) {
+            const n = document.createElement('span');
+            n.className = 'times';
+            n.textContent = times;
+            n.setAttribute('aria-label', `used ${times} time${times === 1 ? '' : 's'}`);
+            li.append(n);
+          }
           return li;
         };
         const el = $('past');
@@ -2464,20 +2480,18 @@
           $('past-btn').setAttribute('aria-label', `${n} past${noun}`);
           fitPast();
         };
-        pastOf(w)
-          .catch(() => {})
-          .then(() => {
+        Promise.all([pastOf(w).catch(() => {}), countsOf(w).catch(() => null)]).then(
+          ([, counts]) => {
             if (!held || puzzle.words[sel] !== w) return;
             const past = w.past || [];
             count(past.length || 1);
             el.replaceChildren(
-              ...(past.length ? [] : [item(clueLabel(), 'count')]),
-              ...(st.won ? [] : [item(w.clue, st.given ? '' : 'lost')]),
-              ...past
-                .filter((c) => st.won || c !== w.clue)
-                .map((c) => item(c, c === st.best ? 'hit' : ''))
+              ...(past.length
+                ? past.map((c, i) => item(c, '', counts && (counts[i] || 1)))
+                : [item(clueLabel(), 'count'), item(w.clue, '')])
             );
-          });
+          }
+        );
       }
 
       function togglePast(open) {

@@ -25,6 +25,9 @@ match is decided, and how the minis and midis are built.
 - `data/past/*.json`: every past clue for each answer, most common first (ties
   shortest first), sharded by an FNV-1a hash of the answer. Written by
   `scripts/build-clueward.js`.
+- `data/counts/*.json`: how many times each of those clues has run, in the same
+  order and shards, leaving off trailing ones. Written by
+  `scripts/build-clueward-counts.js`.
 - `data/minis/*.json`: the 1,000 minis, written by
   `scripts/build-clueward-minis.js`. See [Minis](#minis).
 - `data/midis/*.json`: the 500 midis, written by the same script. See

@@ -6,18 +6,17 @@
 // written, shuffled, one per file in data/puzzles/, and every past clue of
 // each answer they use goes once into data/past/, most common (then shortest)
 // first. Clues that only make sense inside their own puzzle (cross-references,
-// theme hints) are left out of the bank. Prints the puzzle count, which
+// theme hints) are left out of the bank. Run build-clueward-counts.js after
+// it, since this empties data/. Prints the puzzle count, which
 // PUZZLES in the page must match.
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { SELF_REF, STAR, clean, ranked, readArchive } = require('./clueward-bank');
 
 const OUT = path.resolve(__dirname, '..', 'clueward', 'data');
 const SHARDS = 256;
 const DAYS = new Set(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']);
-
-const SELF_REF =
-  /\d+\s*-?\s*(across|down)\b|^see\b|this puzzle|puzzle's|\btheme|starred|circled|shaded|(italicized|preceding|following|previous|other|four|three|five) (clue|answer|entr)/i;
 
 const [src] = process.argv.slice(2);
 if (!src) {
@@ -25,56 +24,9 @@ if (!src) {
   process.exit(1);
 }
 
-// A few puzzles clue an entry with nothing but an asterisk (STAR as "*"), so
-// that's kept when stripping the ones that mark theme clues leaves nothing.
-const STAR = '*';
-
-function clean(s) {
-  const text = s
-    .replace(/^\d+\.\s*/, '')
-    .replace(/^\*+\s*|\s*\*+$/g, '')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/<[^>]+>/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return text || (s.includes(STAR) ? STAR : '');
-}
-
-const files = [];
-(function walk(dir) {
-  for (const f of fs.readdirSync(dir)) {
-    const p = path.join(dir, f);
-    if (fs.statSync(p).isDirectory()) walk(p);
-    else if (f.endsWith('.json')) files.push(p);
-  }
-})(src);
-
-const bank = new Map();
-const eligible = [];
-for (const f of files) {
-  let p;
-  try {
-    p = JSON.parse(fs.readFileSync(f, 'utf8'));
-  } catch {
-    continue;
-  }
-  if (!p.clues || !p.answers || !p.grid) continue;
-  for (const dir of ['across', 'down']) {
-    p.clues[dir].forEach((raw, i) => {
-      const ans = p.answers[dir][i];
-      const clue = clean(raw);
-      if (!ans || !clue || clue === STAR || SELF_REF.test(clue)) return;
-      if (!bank.has(ans)) bank.set(ans, new Map());
-      const forms = bank.get(ans);
-      const key = clue.toLowerCase();
-      const e = forms.get(key) || { clue, n: 0 };
-      e.n++;
-      forms.set(key, e);
-    });
-  }
-  if (
+const { bank, puzzles } = readArchive(src);
+const eligible = puzzles.filter(
+  (p) =>
     DAYS.has(p.dow) &&
     p.size.rows === 15 &&
     p.size.cols === 15 &&
@@ -83,15 +35,8 @@ for (const f of files) {
     !p.notepad &&
     !p.jnotes &&
     p.grid.every((c) => c.length === 1)
-  )
-    eligible.push(p);
-}
-
-function pastClues(ans) {
-  return [...(bank.get(ans)?.values() || [])]
-    .sort((a, b) => b.n - a.n || a.clue.length - b.clue.length)
-    .map((e) => e.clue);
-}
+);
+const pastClues = (ans) => ranked(bank, ans).map((e) => e.clue);
 
 // Must match shardOf in clueward/index.html.
 function shardOf(ans) {
