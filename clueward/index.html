@@ -752,6 +752,52 @@
         border: none;
         outline: none;
       }
+      /* Once an answer is clued or revealed with the keyboard up, its past clues
+         run sideways through the clue box. The box itself only shrinks away,
+         since it has to keep the focus to keep the keyboard. */
+      #past {
+        flex: 1;
+        min-width: 0;
+        align-self: stretch;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        padding: 0 24px 0 8px;
+        overflow-x: auto;
+        overscroll-behavior: contain;
+        touch-action: pan-x;
+        scrollbar-width: none;
+        list-style: none;
+        white-space: nowrap;
+        font-family: 'Libre Franklin', Helvetica, Arial, sans-serif;
+        font-size: 15px;
+        -webkit-mask: linear-gradient(to left, transparent, #000 28px);
+        mask: linear-gradient(to left, transparent, #000 28px);
+      }
+      #past[hidden] {
+        display: none;
+      }
+      #past .count {
+        color: var(--muted);
+      }
+      #past .hit {
+        color: var(--ok);
+      }
+      #past .lost {
+        color: var(--bad);
+      }
+      #past:not([hidden]) ~ #guess-btn {
+        margin-left: -8px;
+      }
+      #guess-form:has(#past:not([hidden])) :is(#guess, #field) {
+        flex: 0 0 0;
+        width: 0;
+        margin-right: -8px;
+        padding-inline: 0;
+        overflow: hidden;
+        opacity: 0;
+        pointer-events: none;
+      }
       #guess-btn {
         align-self: stretch;
         padding: 0 1em;
@@ -1377,6 +1423,7 @@
                   spellcheck="false"
                   enterkeyhint="go"
                 />
+                <ul id="past" hidden></ul>
                 <button id="guess-btn" type="submit">check</button>
               </form>
             </div>
@@ -1643,7 +1690,8 @@
         document.addEventListener(
           'click',
           (e) => {
-            if (keys.up && !e.target.closest('#keys, #field, button, .sq:not(.block)')) blurGuess();
+            if (keys.up && !e.target.closest('#keys, #field, #past, button, .sq:not(.block)'))
+              blurGuess();
           },
           true
         );
@@ -2188,7 +2236,7 @@
           () => Matcher.warm(w),
           () => {}
         );
-        if (focus && !state[k].done && (fine() || typing))
+        if (focus && (held || (!state[k].done && (fine() || typing))))
           focusGuess({ preventScroll: document.body.classList.contains('keyboard') });
       }
 
@@ -2230,10 +2278,16 @@
         select(k, true);
       }
 
-      // After a win with the on-screen keyboard up, the clue box is held open,
-      // since disabling it would drop the keyboard, and check becomes next.
+      // On a clued or revealed entry with the on-screen keyboard up, the clue
+      // box is held open, since disabling it would drop the keyboard. It shows
+      // the past clues, and check becomes next. Finishing the puzzle lets go.
       let held = false;
-      function showWord(hold = false) {
+      const holds = () =>
+        state[sel].done &&
+        nextOpen(sel) >= 0 &&
+        (writing() || typing) &&
+        document.body.classList.contains('keyboard');
+      function showWord() {
         const w = puzzle.words[sel];
         const st = state[sel];
         $('which').textContent = '';
@@ -2248,11 +2302,12 @@
         $('answer').style.setProperty('--len', w.ans.length);
         $('answer').className = st.won ? 'ok' : st.done && !st.given ? 'bad' : '';
         recall = -1;
-        held = hold;
+        held = holds();
         // Disabling a focused box drops the keyboard without a blur event.
         if (st.done && !held) blurGuess();
         guessEl.disabled = st.done && !held;
         $('guess-btn').textContent = held ? 'next' : 'check';
+        $('past').hidden = !held;
         guessEl.placeholder = st.done
           ? st.won
             ? 'clued'
@@ -2270,7 +2325,8 @@
         ul.textContent = '';
         for (const g of st.guesses) addGuessLi(g);
         statusEl.textContent = '';
-        if (st.given)
+        if (held && !st.won) setStatus('bad', st.given ? '' : '0 points');
+        else if (st.given)
           setStatus('', `${clueLabel()}: <q>${esc(w.clue)}</q> — no other clues to match`);
         else if (held)
           setStatus(
@@ -2297,6 +2353,36 @@
             () => puzzle.words[sel] === w && showKnown(),
             () => {}
           );
+        if (held) showPast();
+      }
+
+      const pastCount = (w) => `${w.past.length} past clue${w.past.length === 1 ? '' : 's'}`;
+      // The most common come first, after the puzzle's own if it was revealed.
+      function showPast() {
+        const w = puzzle.words[sel];
+        const st = state[sel];
+        const item = (text, cls) => {
+          const li = document.createElement('li');
+          li.textContent = text;
+          li.className = cls;
+          return li;
+        };
+        const el = $('past');
+        el.replaceChildren();
+        el.scrollLeft = 0;
+        pastOf(w)
+          .catch(() => {})
+          .then(() => {
+            if (!held || puzzle.words[sel] !== w) return;
+            const past = w.past || [];
+            el.replaceChildren(
+              item(past.length ? pastCount(w) : clueLabel(), 'count'),
+              ...(st.won ? [] : [item(w.clue, st.given ? '' : 'lost')]),
+              ...past
+                .filter((c) => st.won || c !== w.clue)
+                .map((c) => item(c, c === st.best ? 'hit' : ''))
+            );
+          });
       }
 
       function showKnown() {
@@ -2304,9 +2390,7 @@
         const st = state[sel];
         const known = $('known');
         known.hidden = false;
-        known.querySelector('summary').textContent = `${w.past.length} past clue${
-          w.past.length === 1 ? '' : 's'
-        } for ${w.ans}`;
+        known.querySelector('summary').textContent = `${pastCount(w)} for ${w.ans}`;
         const kl = known.querySelector('ul');
         kl.textContent = '';
         for (const c of w.past) {
@@ -2436,7 +2520,7 @@
           st.exact = !!v.exact;
           st.paid = worthOf(st) + (st.exact ? EXACT : 0);
           settle(k, true);
-          showWord(nextOpen(k) >= 0 && writing() && document.body.classList.contains('keyboard'));
+          showWord();
           if (nextOpen(k) >= 0 && fine() && !held)
             statusEl.firstChild.insertAdjacentHTML(
               'beforeend',
@@ -2474,7 +2558,8 @@
         else submitGuess(guessEl.value);
       });
       // Pressing check leaves the clue box focused, so the keyboard stays up.
-      $('guess-btn').addEventListener('mousedown', (e) => e.preventDefault());
+      for (const id of ['guess-btn', 'giveup', 'past'])
+        $(id).addEventListener('mousedown', (e) => e.preventDefault());
       // A held box takes no typing, only enter, which submits it as a line break.
       guessEl.addEventListener('beforeinput', (e) => {
         if (held && e.inputType !== 'insertLineBreak') e.preventDefault();
@@ -2658,7 +2743,10 @@
           on = false;
           glide(() => {
             classList.remove('keyboard', 'beside');
-            if (held) showWord();
+            if (held) {
+              typing = false;
+              showWord();
+            }
             condense();
             style.minHeight = '';
             scrollTo(0, backTo);
@@ -2736,7 +2824,13 @@
         document.addEventListener(
           'touchmove',
           (e) => {
-            if (on && e.touches.length === 1 && e.target !== guessEl && !$('info').open)
+            if (
+              on &&
+              e.touches.length === 1 &&
+              e.target !== guessEl &&
+              !e.target.closest('#past') &&
+              !$('info').open
+            )
               e.preventDefault();
           },
           { passive: false }
