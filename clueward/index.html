@@ -1222,6 +1222,16 @@
         line-height: 13px;
         text-align: right;
       }
+      /* A win's closest past clue is cut to one line. */
+      body.keyboard #status .ok {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      body.keyboard #status .star {
+        font-size: 1em;
+      }
       body.keyboard :is(#status.stale, #status .for),
       body.keyboard #word:has(#status:not(:empty, .stale)) #which {
         display: none;
@@ -2073,7 +2083,10 @@
         select(k, true);
       }
 
-      function showWord() {
+      // After a win with the on-screen keyboard up, the clue box is held open,
+      // since disabling it would drop the keyboard, and check becomes next.
+      let held = false;
+      function showWord(hold = false) {
         const w = puzzle.words[sel];
         const st = state[sel];
         $('which').textContent = '';
@@ -2089,15 +2102,17 @@
         $('answer').className = st.won ? 'ok' : st.done && !st.given ? 'bad' : '';
         guessEl.value = '';
         recall = -1;
+        held = hold;
         // Disabling a focused box drops the keyboard without a blur event.
-        if (st.done) guessEl.blur();
-        guessEl.disabled = st.done;
+        if (st.done && !held) guessEl.blur();
+        guessEl.disabled = st.done && !held;
+        $('guess-btn').textContent = held ? 'next' : 'check';
         guessEl.placeholder = st.done
           ? st.won
             ? 'clued'
             : 'revealed'
           : `write a clue for ${w.ans}`;
-        $('guess-btn').disabled = st.done;
+        $('guess-btn').disabled = st.done && !held;
         $('giveup').hidden = st.done;
         const ul = $('guesses');
         ul.textContent = '';
@@ -2105,6 +2120,12 @@
         statusEl.textContent = '';
         if (st.given)
           setStatus('', `${clueLabel()}: <q>${esc(w.clue)}</q> — no other clues to match`);
+        else if (held)
+          setStatus(
+            'ok',
+            `✓ +${st.paid || 0} points` +
+              (st.exact ? ' <span class="star">★</span>' : `<br>≈ <q>${esc(st.best)}</q>`)
+          );
         else if (st.won) {
           setStatus(
             'ok',
@@ -2263,8 +2284,12 @@
           st.exact = !!v.exact;
           st.paid = worthOf(st) + (st.exact ? EXACT : 0);
           settle(k, true);
-          showWord();
-          if (nextOpen(k) >= 0 && fine())
+          showWord(
+            nextOpen(k) >= 0 &&
+              document.activeElement === guessEl &&
+              document.body.classList.contains('keyboard')
+          );
+          if (nextOpen(k) >= 0 && fine() && !held)
             statusEl.firstChild.insertAdjacentHTML(
               'beforeend',
               '<br><span style="color:var(--muted)">enter for the next clue</span>'
@@ -2296,7 +2321,14 @@
 
       $('guess-form').addEventListener('submit', (e) => {
         e.preventDefault();
-        submitGuess(guessEl.value);
+        if (held) select(nextOpen(sel), true);
+        else submitGuess(guessEl.value);
+      });
+      // Pressing check leaves the clue box focused, so the keyboard stays up.
+      $('guess-btn').addEventListener('mousedown', (e) => e.preventDefault());
+      // A held box takes no typing, only enter, which submits it as a line break.
+      guessEl.addEventListener('beforeinput', (e) => {
+        if (held && e.inputType !== 'insertLineBreak') e.preventDefault();
       });
       $('giveup').addEventListener('click', () => {
         if (state[sel].done) return;
@@ -2475,6 +2507,7 @@
           on = false;
           glide(() => {
             classList.remove('keyboard', 'beside');
+            if (held) showWord();
             condense();
             style.minHeight = '';
             scrollTo(0, backTo);
