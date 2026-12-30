@@ -833,7 +833,7 @@
         color: var(--muted);
         font-size: 12px;
       }
-      #past .times {
+      .times {
         flex: none;
         color: var(--muted);
         font-variant-numeric: tabular-nums;
@@ -937,6 +937,15 @@
         color: var(--gold);
         font-size: 1.5em;
         line-height: 1;
+      }
+      #known li {
+        position: relative;
+        padding-right: 44px;
+      }
+      #known .times {
+        position: absolute;
+        top: 0;
+        right: 10px;
       }
       #known li.hit {
         color: var(--ok);
@@ -2446,31 +2455,35 @@
         $('known').hidden = true;
         $('known').open = true;
         if (st.done && !st.given)
-          pastOf(w).then(
-            () => puzzle.words[sel] === w && showKnown(),
+          Promise.all([pastOf(w), countsOf(w).catch(() => null)]).then(
+            ([, counts]) => puzzle.words[sel] === w && showKnown(counts),
             () => {}
           );
         if (held) showPast();
       }
 
-      // The most common come first, each with the times it has run.
+      // A clue's row in a list of past clues, with the times it has run.
+      function clueItem(text, cls, times) {
+        const li = document.createElement('li');
+        li.className = cls;
+        const clue = document.createElement('span');
+        clue.textContent = text;
+        li.append(clue);
+        if (times) {
+          const n = document.createElement('span');
+          n.className = 'times';
+          n.textContent = times;
+          n.setAttribute('aria-label', `used ${times} time${times === 1 ? '' : 's'}`);
+          li.append(n);
+        }
+        return li;
+      }
+      // counts is null when it couldn't be loaded.
+      const timesOf = (counts, i) => counts && (counts[i] || 1);
+
+      // The most common come first.
       function showPast() {
         const w = puzzle.words[sel];
-        const item = (text, cls, times) => {
-          const li = document.createElement('li');
-          li.className = cls;
-          const clue = document.createElement('span');
-          clue.textContent = text;
-          li.append(clue);
-          if (times) {
-            const n = document.createElement('span');
-            n.className = 'times';
-            n.textContent = times;
-            n.setAttribute('aria-label', `used ${times} time${times === 1 ? '' : 's'}`);
-            li.append(n);
-          }
-          return li;
-        };
         const el = $('past');
         el.replaceChildren();
         const count = (n) => {
@@ -2487,8 +2500,8 @@
             count(past.length || 1);
             el.replaceChildren(
               ...(past.length
-                ? past.map((c, i) => item(c, '', counts && (counts[i] || 1)))
-                : [item(clueLabel(), 'count'), item(w.clue, '')])
+                ? past.map((c, i) => clueItem(c, '', timesOf(counts, i)))
+                : [clueItem(clueLabel(), 'count'), clueItem(w.clue, '')])
             );
           }
         );
@@ -2513,7 +2526,7 @@
         if (!e.target.closest('#past, #past-btn')) togglePast(false);
       });
 
-      function showKnown() {
+      function showKnown(counts) {
         const w = puzzle.words[sel];
         const st = state[sel];
         const known = $('known');
@@ -2521,14 +2534,11 @@
         known.querySelector('summary').textContent = `${w.past.length} past clue${
           w.past.length === 1 ? '' : 's'
         } for ${w.ans}`;
-        const kl = known.querySelector('ul');
-        kl.textContent = '';
-        for (const c of w.past) {
-          const li = document.createElement('li');
-          li.textContent = c;
-          if (c === st.best) li.className = 'hit';
-          kl.appendChild(li);
-        }
+        known
+          .querySelector('ul')
+          .replaceChildren(
+            ...w.past.map((c, i) => clueItem(c, c === st.best ? 'hit' : '', timesOf(counts, i)))
+          );
       }
 
       function setStatus(cls, html) {
