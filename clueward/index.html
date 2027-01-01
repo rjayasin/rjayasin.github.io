@@ -725,8 +725,25 @@
         text-align: center;
         overflow-wrap: anywhere;
       }
-      #bar-mid > #guess-form {
+      #bar-mid > :is(#teaser, #guess-form) {
         grid-column: 1 / -1;
+      }
+      /* The start of the most used past clue. */
+      #teaser {
+        font-size: 15px;
+        line-height: 1.35;
+        text-align: center;
+        overflow-wrap: anywhere;
+      }
+      #teaser:empty {
+        display: none;
+      }
+      #teaser .masked {
+        /* down to the middle of the lowercase letters */
+        position: relative;
+        top: 0.06em;
+        opacity: 0.55;
+        -webkit-text-stroke: 1.5px currentColor;
       }
       #guess-form {
         display: flex;
@@ -1167,7 +1184,7 @@
         }
         #grid-wrap {
           /* the lines around the board, then the logo, which scales */
-          --around: calc(214px + (100vw - 32px) / 8 + 6px);
+          --around: calc(238px + (100vw - 32px) / 8 + 6px);
           order: 1;
           width: min(100%, max(240px, 100svh - var(--around)));
           min-width: 0;
@@ -1175,7 +1192,7 @@
         }
         /* the date and author take a line of their own */
         body.full #grid-wrap {
-          --around: calc(236px + (100vw - 32px) / 8 + 6px);
+          --around: calc(260px + (100vw - 32px) / 8 + 6px);
         }
         #word {
           order: 2;
@@ -1274,6 +1291,16 @@
       body.condensed #next-clue {
         order: 4;
       }
+      body.condensed #teaser {
+        order: 5;
+        flex: 0 0 100%;
+        min-width: 0;
+        font-size: 14px;
+        line-height: 18px;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
       body.condensed #guess-form {
         order: 5;
         flex: 1 1 calc(100% - 100px);
@@ -1330,6 +1357,11 @@
         display: flex;
         justify-content: flex-end;
         margin: 2px 0 0;
+      }
+      /* Kept while empty, so the board doesn't resize. */
+      body.keyboard #teaser:empty {
+        display: block;
+        height: 18px;
       }
       body.keyboard #guess-form {
         padding: 3px;
@@ -1510,6 +1542,7 @@
               </span>
               <span id="which"></span>
               <span id="answer"></span>
+              <div id="teaser"></div>
               <form id="guess-form" autocomplete="off">
                 <input
                   type="text"
@@ -1635,6 +1668,8 @@
       const MISS = 25;
       const EXACT = 50;
       const TRIES = 4;
+      // Most of a past clue that crossings can show, 0 to 1.
+      const TEASER_MAX = 0.5;
       const LEADERS = 10;
       const LAUNCH = Date.UTC(2026, 9, 16);
       // Each puzzle size: its folder in data/, how many there are, its keys in
@@ -1880,6 +1915,7 @@
           <li>Your clue doesn't have to match word for word: a small typo or the same meaning counts too. Capitalization and punctuation don't matter. Type _ (underscore) for a blank.</li>
           <li>A correct clue is worth ${WORTH} points. Each wrong try takes off ${MISS}, and tries marked “close” cost nothing.</li>
           <li>An exact match to a past NYT clue earns ${EXACT} extra points and a <span class="star">★</span>.</li>
+          <li>Each answer you clue shows a little more of the most used past clue for the answers crossing it, up to ${Math.round(TEASER_MAX * 100)}% of its letters.</li>
           <li>After ${TRIES} wrong tries, the clue is revealed. A revealed clue scores nothing.</li>
           <li>Once an answer is <span class="ok">clued</span> or <span class="bad">revealed</span>, you can see every past NYT clue for it, sorted by most to least used.</li>
           <li class="keys-touch">Tap a square twice to switch direction.</li>
@@ -1987,11 +2023,12 @@
 
       // Each answer's past clues live in one of SHARDS files picked by an
       // FNV-1a hash of the answer, as in scripts/build-clueward.js.
-      function shardOf(ans) {
+      function hash(s) {
         let h = 0x811c9dc5;
-        for (let i = 0; i < ans.length; i++) h = Math.imul(h ^ ans.charCodeAt(i), 0x01000193);
-        return ((h >>> 0) % SHARDS).toString(16).padStart(2, '0');
+        for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+        return h >>> 0;
       }
+      const shardOf = (ans) => (hash(ans) % SHARDS).toString(16).padStart(2, '0');
       const shards = new Map();
       function shard(dir, w) {
         const url = `data/${dir}/${shardOf(w.ans)}.json`;
@@ -2430,6 +2467,7 @@
         const ul = $('guesses');
         ul.textContent = '';
         for (const g of st.guesses) addGuessLi(g);
+        showTeaser();
         statusEl.textContent = '';
         if (held && !st.won) setStatus('bad', st.given ? '' : '0 points');
         else if (st.given)
@@ -2460,6 +2498,42 @@
             () => {}
           );
         if (held) showPast();
+      }
+
+      // The share of an entry's crossings that are clued, not revealed.
+      function crossed(w) {
+        const sts = puzzle.words.flatMap((x, k) =>
+          x.dir !== w.dir && !state[k].given && x.cells.some((i) => w.cells.includes(i))
+            ? [state[k]]
+            : []
+        );
+        return sts.length ? sts.filter((st) => st.won).length / sts.length : 0;
+      }
+      function showTeaser() {
+        const w = puzzle.words[sel];
+        const el = $('teaser');
+        el.textContent = '';
+        const share = state[sel].done ? 0 : TEASER_MAX * crossed(w);
+        if (!share) return;
+        pastOf(w).then(
+          ([clue]) => {
+            if (!clue || puzzle.words[sel] !== w || state[sel].done) return;
+            const letters = [...clue.matchAll(/[\p{L}\p{N}]/gu)];
+            const n = Math.max(1, Math.floor(letters.length * share));
+            if (letters.length < 2) return;
+            // A random order, but the same for everyone.
+            const rank = (m) => hash(`${m.index} ${w.ans}`);
+            const shown = new Set(
+              letters
+                .sort((a, b) => rank(a) - rank(b))
+                .slice(0, n)
+                .map((m) => m.index)
+            );
+            const text = clue.replace(/[\p{L}\p{N}]/gu, (c, i) => (shown.has(i) ? c : '•'));
+            el.innerHTML = esc(text).replace(/•+/g, '<span class="masked">$&</span>');
+          },
+          () => {}
+        );
       }
 
       // A clue's row in a list of past clues, with the times it has run.
